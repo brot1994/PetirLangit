@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Serbuan Zombie</title>
+<meta name="claude:search" content="Game 3D tembak zombie bergaya lane shooter: pasukan tentara berjalan di jalan kota, menembak otomatis gerombolan zombie yang datang dari depan. Pemain menggeser pasukan ke kiri dan kanan, memilih gerbang bonus, menghancurkan tong berangka, melawan bos, lalu membeli upgrade di toko. Mirip game zombie runner shooter di iklan seluler.">
+<style>
+@font-face{font-family:'Black Ops One';src:url(fonts/black-ops-one-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Rubik';src:url(fonts/rubik-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:'Rubik';src:url(fonts/rubik-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Rubik';src:url(fonts/rubik-latin-800-normal.woff2) format('woff2');font-weight:800;font-display:swap}
+</style>
+<style>
+/* VOICE: game aksi tegang tapi ramah; IDEA: jalan kota yang diserbu zombie, dilihat dari belakang pasukan;
+   PICTURE: dunia 3D penuh layar dengan karakter dari gambar; COLOUR: aspal abu, kuning amunisi, merah darah, hijau toksik;
+   TYPE: Black Ops One untuk judul/angka, Rubik untuk teks; LAYOUT: HUD di empat sudut, layar menu di tengah. */
+:root{color-scheme:dark;--ink:#fff;--panel:rgba(20,24,30,.82);--amber:#ffc93c;--red:#e0362c;--green:#8be04e;--blue:#6cc8ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#11151a;color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.pill{background:var(--panel);border-radius:22px;padding:8px 16px;font-weight:800}
+.title{font-family:'Black Ops One',Impact,sans-serif;font-weight:400}
+.bar{height:12px;border-radius:6px;background:rgba(20,24,30,.65);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;transition:width .15s}
+button{font-family:Rubik,sans-serif;cursor:pointer;min-height:44px;border-radius:12px;font-weight:800;font-size:17px;border:2px solid #3a4450;background:#20262d;color:#fff;padding:0 20px}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+button.primary{background:var(--amber);color:#1d232b;border-color:var(--amber)}
+button:disabled{opacity:.45;cursor:default}
+.screen{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(10,12,16,.72);padding:24px}
+.screen.on{display:flex}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<style>
+#topL{top:16px;left:20px;width:min(320px,40vw)}
+#topR{top:16px;right:20px;display:flex;gap:10px;align-items:center;pointer-events:auto}
+#botL{left:20px;bottom:18px;width:min(330px,46vw);background:var(--panel);border-radius:14px;padding:12px 14px}
+#botR{right:20px;bottom:18px;background:rgba(20,24,30,.65);border-radius:12px;padding:10px 14px;font-size:14px;text-align:right;line-height:1.5}
+#bossBar{top:16px;left:50%;transform:translateX(-50%);width:min(520px,44vw);text-align:center;display:none}
+#badges{top:72px;right:20px;display:flex;flex-direction:column;gap:8px;width:220px}
+.badge{background:rgba(20,60,110,.88);border:2px solid var(--blue);border-radius:12px;padding:7px 12px}
+.badge b{display:flex;justify-content:space-between;font-size:13px;color:#dff4ff}
+#toast{top:30%;left:50%;transform:translateX(-50%);font-size:34px;text-shadow:0 3px 0 #000,0 0 12px rgba(0,0,0,.6);opacity:0;transition:opacity .2s;white-space:nowrap}
+.stat{flex:1;padding:6px 10px;border-radius:10px;background:#2a323d}
+.stat small{display:block;font-size:11px;color:#b8c2cd;font-weight:700}
+.stat span{font-size:20px;font-weight:800}
+@media(max-width:700px){#botR{display:none}}
+@media(max-height:520px){#botR{display:none}#botL{width:230px;padding:8px 10px;bottom:10px;left:12px}#botL .bar{height:8px;margin:4px 0 6px!important}.stat{padding:3px 8px}.stat span{font-size:15px}.stat small{font-size:10px}
+ #topL{top:10px;left:12px}#hLevel{font-size:20px!important}#topR{top:10px;right:12px}#topR .pill{padding:5px 11px;font-size:14px!important}#badges{top:56px}#toast{font-size:24px}}
+</style>
+<div class="hud" id="topL">
+  <div style="display:flex;align-items:baseline;gap:10px"><span class="title" id="hLevel" style="font-size:28px;text-shadow:0 2px 0 #000">STAGE 1</span><span id="hArea" style="font-size:13px;font-weight:700;text-shadow:0 1px 2px #000">Jalan Raya</span></div>
+  <div class="bar" style="margin-top:6px"><i id="hProg" style="background:var(--amber)"></i></div>
+  <div id="hProgTxt" style="font-size:12px;font-weight:700;margin-top:4px;text-shadow:0 1px 2px #000">0% menuju bos</div>
+</div>
+<div class="hud" id="topR">
+  <div class="pill" style="display:flex;align-items:center;gap:8px;font-size:19px"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc93c"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2"/></svg><span id="hCoins">0</span></div>
+  <div class="pill" style="font-size:15px"><span id="hKills">0</span> zombie</div>
+  <button id="btnPause" aria-label="Jeda" style="width:44px;padding:0;border-radius:22px;background:var(--panel);border:0">II</button>
+</div>
+<div class="hud" id="bossBar">
+  <div class="title" id="bossName" style="font-size:22px;text-shadow:0 2px 0 #000;letter-spacing:1px">BOS</div>
+  <div class="bar" style="height:16px;border:2px solid #1d232b;margin-top:4px"><i id="bossHp" style="background:var(--red)"></i></div>
+</div>
+<div class="hud" id="badges"></div>
+<div class="hud title" id="toast"></div>
+<div class="hud" id="hurtFx" style="inset:0;opacity:0;box-shadow:inset 0 0 140px 30px rgba(220,20,20,.75)"></div>
+<div class="hud" id="botL">
+  <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700"><span>DARAH</span><span id="hHpTxt">100 / 100</span></div>
+  <div class="bar" style="background:#3a1d1d;margin:6px 0 10px"><i id="hHp" style="background:var(--red);width:100%"></i></div>
+  <div style="display:flex;gap:10px">
+    <div class="stat"><small>PASUKAN</small><span id="hSquad" style="color:var(--green)">1</span></div>
+    <div class="stat" style="flex:2"><small id="hWpnLv">SENJATA</small><span id="hWpn" style="color:var(--amber)">Pistol</span></div>
+  </div>
+</div>
+<div class="hud" id="botR"><b>A / D</b>, panah, atau <b>mouse</b> untuk geser<br>Tembak otomatis · <b>P</b> jeda · <b>M</b> suara</div>
+
+<style>
+.card{width:min(1100px,100%);max-height:100%;overflow:auto;background:#161b21;border-radius:18px;padding:clamp(20px,4vw,40px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.menuGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
+.menuBtns{display:flex;flex-direction:column;gap:10px;max-width:340px}
+.menuBtns button{text-align:left}
+@media(max-height:520px){.card{padding:16px 20px}.menuGrid h1{font-size:40px!important;margin:2px 0 8px!important}.menuGrid{gap:18px;align-items:start}.menuBtns{gap:6px}#btnPlay{height:48px!important}}
+.up{background:#20262d;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.dots{display:flex;gap:4px}.dots i{flex:1;height:8px;border-radius:2px;background:#3a4450}
+.shopGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.menuGrid{grid-template-columns:minmax(0,1fr)}.shopGrid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="screen on" id="scLoad"><div style="text-align:center"><div class="title" style="font-size:44px">SERBUAN <span style="color:var(--red)">ZOMBIE</span></div><div id="loadTxt" style="margin-top:12px;color:#b8c2cd">Memuat gambar… 0%</div></div></div>
+
+<div class="screen" id="scMenu"><div class="card menuGrid">
+  <div>
+    <div style="color:var(--green);font-weight:700">Tembak · Geser · Bertahan</div>
+    <h1 class="title" style="margin:6px 0 18px;font-size:clamp(46px,7vw,78px);line-height:.95">SERBUAN<br><span style="color:var(--red)">ZOMBIE</span></h1>
+    <div style="font-size:13px;font-weight:700;color:#b8c2cd;margin-bottom:6px">Tingkat kesulitan</div>
+    <div id="diffRow" role="group" aria-label="Tingkat kesulitan" style="display:flex;gap:6px;max-width:340px;margin-bottom:6px"><button data-diff="mudah" style="flex:1;padding:0 6px">Mudah</button><button data-diff="normal" style="flex:1;padding:0 6px">Normal</button><button data-diff="sulit" style="flex:1;padding:0 6px">Sulit</button></div>
+    <div id="diffDesc" style="font-size:13px;color:#b8c2cd;margin-bottom:14px;max-width:340px"></div>
+    <div class="menuBtns">
+      <button class="primary" id="btnPlay" style="height:60px;font-size:22px;display:flex;justify-content:space-between;align-items:center">MAIN <span id="menuLvl" style="font-size:15px">Stage 1</span></button>
+      <button id="btnStage">Pilih Stage</button>
+      <button id="btnShop">Toko Upgrade</button>
+      <button id="btnSnd2">Pengaturan suara</button>
+      <button id="btnApps" style="display:none">Kembali ke daftar game</button>
+      <button id="btnReset" style="background:transparent;color:#b8c2cd">Mulai dari stage 1</button>
+    </div>
+    <div style="margin-top:16px;font-size:14px;color:#b8c2cd">Koin <b id="menuCoins" style="color:var(--amber)">0</b> · Stage tertinggi <b id="menuBest" style="color:#fff">1</b> · Zombie dibunuh <b id="menuKills" style="color:#fff">0</b></div>
+  </div>
+  <div style="font-size:15px;line-height:1.6;color:#d6dde5">
+    <h2 style="margin:0 0 8px;font-size:20px">Cara main</h2>
+    <p style="margin:0 0 8px">Pasukan menembak otomatis ke depan. Geser ke kiri–kanan dengan <b>A/D</b>, tombol panah, atau <b>mouse</b>.</p>
+    <p style="margin:0 0 8px"><b style="color:#6cb8ff">Gerbang</b>: lewati yang biru (menambah pasukan). Tembak gerbang untuk menaikkan angkanya.</p>
+    <p style="margin:0 0 8px"><b style="color:var(--amber)">Tong kayu</b>: tembak sampai angkanya habis untuk dapat hadiah, misalnya <b>Shotgun</b>, <b>Bazoka</b>, atau tambahan pasukan. <b style="color:#ff7a3c">Drum merah</b> meledak dan menghabisi zombie di sekitarnya.</p>
+    <p style="margin:0">Hadiah langka: <b style="color:var(--blue)">Super Soldier</b> dan <b style="color:var(--blue)">Monster Penjaga</b>. Di ujung jalan menunggu bos.</p>
+    <p style="margin:8px 0 0">Ada 7 medan yang bergantian: <b>kota</b>, <b>hutan</b>, <b>jembatan sungai</b>, <b>gurun</b>, <b>salju</b>, <b>kota malam</b>, dan <b>pantai</b>. Tiap 5 stage ada bos besar.</p>
+  </div>
+</div></div>
+
+<div class="screen" id="scShop"><div class="card">
+  <div style="display:flex;gap:32px;flex-wrap:wrap">
+    <div id="shopLeft" style="flex:1 1 280px;display:flex;flex-direction:column;gap:16px"></div>
+    <div style="flex:2 1 420px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:26px">Toko Upgrade</h2><div class="pill" style="background:#20262d;font-size:19px">Koin <span id="shopCoins" style="color:var(--amber)">0</span></div></div>
+      <div class="shopGrid" id="shopGrid"></div>
+      <div style="font-size:13px;color:#8d98a5">Harga naik tiap level upgrade. Tombol abu-abu berarti koin belum cukup.</div>
+    </div>
+  </div>
+</div></div>
+
+<style>.stGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.stGrid button{height:auto;min-height:74px;padding:10px 12px;text-align:left;display:flex;flex-direction:column;gap:2px;font-size:16px}.stGrid button small{font-weight:600;font-size:12px;color:#b8c2cd}.stGrid button.cur{border-color:var(--amber)}.stGrid button.boss small{color:#ff8a7a}</style>
+<div class="screen" id="scStage"><div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap"><h2 class="title" style="margin:0;font-size:36px">PILIH STAGE</h2><button id="btnStageBack">Kembali</button></div>
+  <p style="margin:0 0 14px;color:#b8c2cd;font-size:14px">Stage terbuka setelah stage sebelumnya selesai. Medan berganti tiap stage, dan tiap stage kelipatan 5 ada bos besar.</p>
+  <div class="stGrid" id="stGrid"></div>
+</div></div>
+<style>.sl{display:flex;flex-direction:column;gap:8px;text-align:left}.sl label{display:flex;justify-content:space-between;font-weight:700}.sl input{width:100%;height:28px;accent-color:#ffc93c}</style>
+<div class="screen" id="scSnd"><div class="card" style="width:min(460px,100%)">
+  <h2 class="title" style="font-size:clamp(24px,5vw,32px);margin:0 0 18px;white-space:nowrap">PENGATURAN SUARA</h2>
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <div class="sl"><label for="volSfx"><span>Efek suara (tembakan, ledakan)</span><span id="volSfxV">70%</span></label><input type="range" id="volSfx" min="0" max="100" step="5"></div>
+    <div class="sl"><label for="volMus"><span>Musik latar</span><span id="volMusV">45%</span></label><input type="range" id="volMus" min="0" max="100" step="5"></div>
+    <button id="btnMuteAll">Matikan semua suara</button>
+    <div style="font-size:13px;color:#b8c2cd">Tombol <b>M</b> saat bermain juga mematikan atau menyalakan semua suara. Musik makin cepat saat bos muncul.</div>
+    <button class="primary" id="btnSndBack">Kembali</button>
+  </div>
+</div></div>
+<div class="screen" id="scPause"><div class="card" style="width:min(420px,100%);text-align:center">
+  <h2 class="title" style="font-size:40px;margin:0 0 18px">JEDA</h2>
+  <div style="display:flex;flex-direction:column;gap:10px"><button class="primary" id="btnResume">Lanjut main</button><button id="btnSnd">Pengaturan suara</button><button id="btnQuit">Kembali ke menu</button></div>
+</div></div>
+
+<div class="screen" id="scOver"><div class="card" style="width:min(480px,100%);text-align:center">
+  <h2 class="title" style="font-size:44px;margin:0;color:var(--red)">PASUKAN GUGUR</h2>
+  <p id="overTxt" style="color:#d6dde5"></p>
+  <div style="display:flex;flex-direction:column;gap:10px"><button class="primary" id="btnRetry">Coba lagi</button><button id="btnOverShop">Toko Upgrade</button><button id="btnOverMenu">Menu</button></div>
+</div></div>
+
+<script src="three.min.js"></script>
+<script>
+{
+'use strict';
+const $=id=>document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[(Math.random()*a.length)|0];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const fmt=n=>Math.floor(n).toLocaleString('id-ID');
+
+/* ---------- simpan ---------- */
+const SAVE_KEY='serbuanZombie.v1';
+let save={coins:0,best:1,level:1,kills:0,up:{dmg:0,rate:0,squad:0,hp:0,wpn:0}};
+try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(s&&s.up){save=Object.assign(save,s);save.up=Object.assign({dmg:0,rate:0,squad:0,hp:0,wpn:0},s.up);}}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch(e){}}
+
+/* ---------- data ---------- */
+const WEAPONS=[
+ {name:'Pistol',rate:3.2,dmg:1,pellets:1,spread:.015,speed:44,range:62,color:0xfff3a0,size:1},
+ {name:'SMG',rate:7,dmg:1,pellets:1,spread:.04,speed:46,range:62,color:0xfff3a0,size:1},
+ {name:'Shotgun',rate:2.6,dmg:1.2,pellets:6,spread:.14,speed:42,range:46,color:0xffe08a,size:1},
+ {name:'Senapan Serbu',rate:9,dmg:1.6,pellets:1,spread:.02,speed:52,range:70,color:0xfff3a0,size:1},
+ {name:'Bazoka',rate:1.4,dmg:5,pellets:1,spread:.01,speed:30,range:62,color:0xff6a3a,size:2.6,splash:2.4},
+ {name:'Minigun',rate:15,dmg:1.5,pellets:1,spread:.05,speed:52,range:70,color:0xffd060,size:1},
+ {name:'Pelontar Api',rate:22,dmg:1.0,pellets:1,spread:.16,speed:24,range:20,color:0xff8a2a,size:2.4}
+];
+const SUPERW={name:'Minigun Super',rate:18,dmg:3.5,pellets:1,spread:.04,speed:58,range:75,color:0x9fe0ff,size:1.6};
+const UPG=[
+ {k:'dmg',name:'Kerusakan peluru',desc:'Tiap peluru +20% lebih sakit',max:10,base:120,col:'#e0362c'},
+ {k:'rate',name:'Kecepatan tembak',desc:'Menembak 10% lebih cepat',max:10,base:100,col:'#ffc93c'},
+ {k:'squad',name:'Pasukan awal',desc:'Mulai level dengan +1 tentara',max:8,base:180,col:'#8be04e'},
+ {k:'hp',name:'Darah maksimal',desc:'+20 darah maksimal',max:10,base:90,col:'#e0362c'},
+ {k:'wpn',name:'Senjata awal',desc:'Mulai dengan senjata lebih baik',max:3,base:650,col:'#6cc8ff'}
+];
+const upCost=u=>Math.round(u.base*Math.pow(1.6,save.up[u.k])/10)*10;
+const NORMALS=['zombie1','zombie2','zombie3','zombie4','zmerah1','zmerah2','zmerah3','zmerah4','zbiru1','zbiru2','zbiru3','zbiru4'];
+const ZT={
+ normal:{h:1.85,hp:1,speed:1.3,dmg:10,coin:1,imgs:NORMALS,r:.45},
+ runner:{h:1.85,hp:1,speed:4.6,dmg:8,coin:2,imgs:['lari1','lari2','lari3'],r:.45},
+ tank:{h:2.75,hp:14,speed:.8,dmg:25,coin:8,imgs:['tank1','tank4'],r:.85,heavy:true},
+ exploder:{h:2.4,hp:3,speed:1.1,dmg:20,coin:4,imgs:['ledak2','ledak3'],r:.7,explode:true},
+ boss:{h:6,hp:320,speed:.75,dmg:45,coin:80,imgs:['bos1','bos4'],r:1.7,heavy:true,boss:true},
+ final:{h:8.2,hp:1100,speed:.55,dmg:70,coin:260,imgs:['bosakhir'],r:2.6,heavy:true,boss:true}
+};
+const IMGS=['tentara1','tentara1m','tentara2','tentara2m',...NORMALS,'lari1','lari2','lari3','tank1','tank4','ledak2','ledak3','bos1','bos4','bosakhir','super4','super3','kawan','tong','drum'];
+const THEMES=['kota','hutan','jembatan','gurun','salju','malam','pantai'];
+const AREAS={kota:'Pusat Kota',hutan:'Jalan Hutan',jembatan:'Jembatan Sungai',gurun:'Jalur Gurun',salju:'Lembah Salju',malam:'Kota Malam',pantai:'Jalan Pantai'};
+const themeOf=l=>THEMES[(l-1)%THEMES.length];
+const DIFFS={mudah:{name:'Mudah',hp:.7,count:.75,dmg:.6,speed:.9,coin:1,desc:'Zombie lebih sedikit dan lebih lemah'},normal:{name:'Normal',hp:1,count:1,dmg:1,speed:1,coin:1.25,desc:'Tantangan seimbang, koin +25%'},sulit:{name:'Sulit',hp:1.45,count:1.3,dmg:1.4,speed:1.12,coin:1.6,desc:'Gerombolan besar dan ganas, koin +60%'}};
+if(!DIFFS[save.diff])save.diff='mudah';
+const D=()=>DIFFS[save.diff];
+
+/* ---------- three.js ---------- */
+const host=$('game');
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,matchMedia('(pointer:coarse)').matches?1.25:1.5));
+host.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const SKY=0x9aa6b2;
+scene.background=new THREE.Color(SKY);
+scene.fog=new THREE.Fog(SKY,32,118);
+const camera=new THREE.PerspectiveCamera(52,1,.1,200);
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+const hemi=new THREE.HemisphereLight(0xdfe6ee,0x4a4840,1.15);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe4c4,1.1);sun.position.set(6,12,5);scene.add(sun);
+
+function canvasTex(w,h,draw,rx,ry){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(rx){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);}t.anisotropy=4;return t;}
+// jalan
+const ROAD_TILE=8;
+const roadTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#5e646b';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const v=80+Math.random()*40|0;g.fillStyle=`rgba(${v},${v},${v+4},.35)`;g.fillRect(Math.random()*w,Math.random()*h,2,2);}g.fillStyle='#e9e4d8';g.fillRect(w/2-4,0,8,h*.55);g.fillStyle='#d8d2c4';g.fillRect(6,0,6,h);g.fillRect(w-12,0,6,h);},1,200/ROAD_TILE);
+const road=new THREE.Mesh(new THREE.PlaneGeometry(10.6,200),new THREE.MeshLambertMaterial({map:roadTex}));
+road.rotation.x=-Math.PI/2;road.position.set(0,0,-80);scene.add(road);
+const walkTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#a8a398';g.fillRect(0,0,w,h);g.strokeStyle='#8f8a80';g.lineWidth=3;for(let y=0;y<=h;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();}g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.stroke();},1,200/4);
+const walks=[];for(const s of [-1,1]){const m=new THREE.Mesh(new THREE.BoxGeometry(3.4,.18,200),new THREE.MeshLambertMaterial({map:walkTex}));m.position.set(s*7,.09,-80);scene.add(m);walks.push(m);}
+const grassTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#4f7a34';g.fillRect(0,0,w,h);for(let i=0;i<1400;i++){const v=Math.random();g.fillStyle=v<.5?'rgba(40,80,25,.5)':'rgba(120,160,70,.4)';g.fillRect(Math.random()*w,Math.random()*h,2,3);}},40,44);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,220),new THREE.MeshLambertMaterial({color:0x6b665c}));ground.rotation.x=-Math.PI/2;ground.position.set(0,-.02,-80);scene.add(ground);
+// gedung
+const winTex=[0,1,2,3].map(k=>canvasTex(128,256,(g,w,h)=>{const base=['#7f6f62','#9a8774','#5e6670','#867463'][k];g.fillStyle=base;g.fillRect(0,0,w,h);for(let y=10;y<h-8;y+=26)for(let x=8;x<w-8;x+=30){const lit=Math.random()<.12;g.fillStyle=lit?'#ffd98a':(Math.random()<.5?'#2c3440':'#3b4553');g.fillRect(x,y,18,16);}},1,1));
+const bldGeo=new THREE.BoxGeometry(1,1,1);
+const buildings=[];
+function placeBuilding(b,z){const w=rand(6,10),h=rand(8,24),d=rand(7,13);b.scale.set(w,h,d);b.position.set(b.userData.side*(8.8+w/2),h/2,z-d/2);b.userData.d=d;const t=b.material.map;t.repeat.set(Math.max(1,Math.round(d/4)),Math.max(1,Math.round(h/6)));}
+for(const side of [-1,1]){let z=12;for(let i=0;i<13;i++){const t=winTex[i%4].clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;const b=new THREE.Mesh(bldGeo,new THREE.MeshLambertMaterial({map:t}));b.userData.side=side;placeBuilding(b,z);z-=b.userData.d+rand(.3,2);scene.add(b);buildings.push(b);}}
+// lampu jalan
+const glowTex=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,240,200,1)');r.addColorStop(1,'rgba(255,200,100,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
+const lamps=[];const poleMat=new THREE.MeshLambertMaterial({color:0x2c3138});const bulbMat=new THREE.MeshBasicMaterial({color:0xfff1c4});
+for(const side of [-1,1])for(let i=0;i<8;i++){const g=new THREE.Group();const p=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,5.2,6),poleMat);p.position.y=2.6;const a=new THREE.Mesh(new THREE.BoxGeometry(1.4,.1,.1),poleMat);a.position.set(-side*.6,5.1,0);const bl=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,.3),bulbMat);bl.position.set(-side*1.2,5.0,0);g.add(p,a,bl);const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd98a,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));gl.position.set(-side*1.2,4.9,0);gl.scale.set(3.2,3.2,1);gl.userData.glow=true;g.add(gl);g.position.set(side*5.9,0,8-i*20);scene.add(g);lamps.push(g);}
+
+// hutan
+let theme='kota';
+const trees=[];const trunkGeo=new THREE.CylinderGeometry(.22,.32,2.2,6);trunkGeo.translate(0,1.1,0);
+const leafGeoA=new THREE.IcosahedronGeometry(1.5,0),leafGeoB=new THREE.ConeGeometry(1.5,3.4,7);
+const trunkMat=new THREE.MeshLambertMaterial({color:0x5a3d26});const leafMats=[0x2f6b2a,0x3f8a33,0x4f9a3a,0x2b5a2c].map(c=>new THREE.MeshLambertMaterial({color:c,flatShading:true}));
+function makeTree(){const g=new THREE.Group();g.add(new THREE.Mesh(trunkGeo,trunkMat));const pine=Math.random()<.45;const mat=pick(leafMats);
+ if(pine){for(let k=0;k<2;k++){const c=new THREE.Mesh(leafGeoB,mat);c.position.y=2.6+k*1.5;c.scale.setScalar(1-k*.25);g.add(c);}}
+ else{for(let k=0;k<3;k++){const c=new THREE.Mesh(leafGeoA,mat);c.position.set(rand(-.6,.6),2.6+rand(0,1.2),rand(-.6,.6));c.scale.setScalar(rand(.75,1.15));g.add(c);}}return g;}
+function placeTree(t,z){const far=theme==='jembatan';const sc=far?rand(2,3.2):rand(1,2);t.scale.setScalar(sc);t.position.set(t.userData.side*(far?rand(44,80):rand(6.6,24)),far?-2.6:0,z);t.rotation.y=rand(0,6);}
+for(const side of [-1,1])for(let i=0;i<46;i++){const t=makeTree();t.userData.side=side;placeTree(t,14-i*3.6+rand(-1,1));scene.add(t);trees.push(t);}
+const bushes=[];for(const side of [-1,1])for(let i=0;i<20;i++){const b=new THREE.Mesh(leafGeoA,pick(leafMats));b.scale.set(.6,.45,.6);b.position.set(side*rand(5.8,6.6),.3,14-i*8);b.userData.side=side;scene.add(b);bushes.push(b);}
+// jembatan & sungai
+const waterTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#2d6f8f';g.fillRect(0,0,w,h);g.strokeStyle='rgba(190,230,245,.35)';g.lineWidth=2;for(let i=0;i<26;i++){const x=Math.random()*w,y=Math.random()*h;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+8,y-3,x+16,y);g.stroke();}},30,33);
+const water=new THREE.Mesh(new THREE.PlaneGeometry(200,220),new THREE.MeshLambertMaterial({map:waterTex}));water.rotation.x=-Math.PI/2;water.position.set(0,-3,-80);scene.add(water);
+const bridgeObjs=[];const steel=new THREE.MeshLambertMaterial({color:0x8a3b2e});const concrete=new THREE.MeshLambertMaterial({color:0x9a9890});
+const deck=new THREE.Mesh(new THREE.BoxGeometry(12.4,.8,200),concrete);deck.position.set(0,-.42,-80);scene.add(deck);
+const rails=[];for(const side of [-1,1]){for(const y of [.55,1.05]){const r=new THREE.Mesh(new THREE.BoxGeometry(.12,.1,200),steel);r.position.set(side*5.9,y,-80);scene.add(r);rails.push(r);}const curb=new THREE.Mesh(new THREE.BoxGeometry(.7,.3,200),concrete);curb.position.set(side*5.75,.15,-80);scene.add(curb);rails.push(curb);}
+const posts=[];for(const side of [-1,1])for(let i=0;i<40;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(.14,1.15,.14),steel);p.position.set(side*5.9,.58,14-i*4);scene.add(p);posts.push(p);}
+const towers=[];for(let i=0;i<9;i++){const g=new THREE.Group();for(const side of [-1,1]){const c=new THREE.Mesh(new THREE.BoxGeometry(.5,8,.5),steel);c.position.set(side*6.2,4,0);g.add(c);const d=new THREE.Mesh(new THREE.BoxGeometry(.18,6.5,.18),steel);d.position.set(side*6.2,3.4,-2.6);d.rotation.x=.75;g.add(d);}
+ const top=new THREE.Mesh(new THREE.BoxGeometry(12.9,.5,.5),steel);top.position.y=8;g.add(top);const top2=new THREE.Mesh(new THREE.BoxGeometry(12.9,.25,.25),steel);top2.position.y=6.6;g.add(top2);g.position.z=10-i*20;scene.add(g);towers.push(g);}
+const banks=[];for(const side of [-1,1]){const b=new THREE.Mesh(new THREE.PlaneGeometry(70,220),new THREE.MeshLambertMaterial({map:grassTex}));b.rotation.x=-Math.PI/2;b.position.set(side*76,-2.7,-80);scene.add(b);banks.push(b);}
+const piers=[];for(let i=0;i<6;i++){const p=new THREE.Mesh(new THREE.BoxGeometry(5,3.2,1.6),concrete);p.position.set(0,-2.4,-i*34);scene.add(p);piers.push(p);}
+// gurun
+const noiseTex=(base,a,b)=>canvasTex(128,128,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<1400;i++){g.fillStyle=Math.random()<.5?a:b;g.fillRect(Math.random()*w,Math.random()*h,2,2);}},40,44);
+const sandTex=noiseTex('#d6b77c','rgba(160,120,70,.35)','rgba(250,230,180,.4)');
+const snowTex=noiseTex('#eef3f6','rgba(170,190,205,.35)','rgba(255,255,255,.6)');
+const cactusMat=new THREE.MeshLambertMaterial({color:0x4f8a3a,flatShading:true});const rockMat=new THREE.MeshLambertMaterial({color:0x9a6a44,flatShading:true});
+const cylG=new THREE.CylinderGeometry(.32,.36,1,8);const rockG=new THREE.DodecahedronGeometry(1,0);
+const deserts=[];
+function makeCactus(){const g=new THREE.Group();const h=rand(2.2,3.6);const b=new THREE.Mesh(cylG,cactusMat);b.scale.y=h;b.position.y=h/2;g.add(b);
+ for(const sd of [-1,1])if(Math.random()<.75){const y=rand(h*.35,h*.6),ah=rand(.8,1.4);const arm=new THREE.Mesh(cylG,cactusMat);arm.scale.set(.6,.5,.6);arm.rotation.z=Math.PI/2;arm.position.set(sd*.45,y,0);const up=new THREE.Mesh(cylG,cactusMat);up.scale.set(.6,ah,.6);up.position.set(sd*.7,y+ah/2,0);g.add(arm,up);}return g;}
+for(const side of [-1,1])for(let i=0;i<30;i++){const o=Math.random()<.6?makeCactus():new THREE.Mesh(rockG,rockMat);if(o.isMesh){const sc=rand(.6,1.8);o.scale.set(sc,sc*.7,sc);o.position.y=sc*.3;o.rotation.y=rand(0,6);}o.position.x=side*rand(6.6,28);o.position.z=14-i*5.4;o.userData.side=side;scene.add(o);deserts.push(o);}
+// pantai
+const palmTrunk=new THREE.MeshLambertMaterial({color:0x8a6a42,flatShading:true});const palmLeaf=new THREE.MeshLambertMaterial({color:0x3f9a3a,flatShading:true,side:THREE.DoubleSide});
+const leafG=new THREE.ConeGeometry(.5,3.2,4);leafG.translate(0,1.6,0);
+const palms=[];
+for(let i=0;i<26;i++){const g=new THREE.Group();const lean=rand(-.25,.25);let x=0,y=0;for(let k=0;k<6;k++){const sgm=new THREE.Mesh(cylG,palmTrunk);sgm.scale.set(.75-k*.06,1.05,.75-k*.06);sgm.position.set(x,y+.5,0);sgm.rotation.z=lean*(k/6);g.add(sgm);x+=Math.sin(lean)*k*.12;y+=1;}
+ for(let k=0;k<7;k++){const lf=new THREE.Mesh(leafG,palmLeaf);lf.scale.set(1,1,.15);lf.position.set(x,y,0);lf.rotation.set(0,k/7*Math.PI*2,1.2);g.add(lf);}
+ const sc=rand(.9,1.4);g.scale.setScalar(sc);g.position.set(-rand(6.8,24),0,14-i*6.2);g.userData.side=-1;scene.add(g);palms.push(g);}
+const beachStrip=new THREE.Mesh(new THREE.PlaneGeometry(4,220),new THREE.MeshLambertMaterial({map:sandTex}));beachStrip.rotation.x=-Math.PI/2;beachStrip.position.set(7.2,-.03,-80);scene.add(beachStrip);
+// salju
+const snowN=900;const snowGeo=new THREE.BufferGeometry();const snowPos=new Float32Array(snowN*3);for(let i=0;i<snowN;i++){snowPos[i*3]=rand(-22,22);snowPos[i*3+1]=rand(0,16);snowPos[i*3+2]=rand(-70,12);}
+snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPos,3));const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.14,transparent:true,opacity:.9}));snow.frustumCulled=false;scene.add(snow);
+const GREENS=[0x2f6b2a,0x3f8a33,0x4f9a3a,0x2b5a2c],SNOWY=[0xdfe9ea,0xc3d6c8,0xeef4f5,0xa9c2b2];
+const spriteTint=new THREE.Color(1,1,1);
+const TH={kota:{sky:0x9aa6b2,near:32,far:118},hutan:{sky:0xa8b8a2,near:28,far:105},jembatan:{sky:0xa9c3d4,near:40,far:140},gurun:{sky:0xe6cba0,near:30,far:125},salju:{sky:0xdde6ed,near:20,far:92},malam:{sky:0x131a28,near:16,far:88},pantai:{sky:0xbfe1ef,near:36,far:135}};
+function setTheme(t){theme=t;const night=t==='malam',city=t==='kota'||night,forest=t==='hutan'||t==='salju',bridge=t==='jembatan',desert=t==='gurun',beach=t==='pantai';
+ for(const d of deserts)d.visible=desert;for(const p of palms)p.visible=beach;beachStrip.visible=beach;snow.visible=t==='salju';
+ leafMats.forEach((m,i)=>m.color.set(t==='salju'?SNOWY[i]:GREENS[i]));
+ for(const l of lamps)l.children.forEach(c=>{if(c.userData.glow)c.visible=night;});
+ hemi.intensity=night?.38:1.15;sun.intensity=night?.22:1.1;spriteTint.set(night?0xb4b9d6:0xffffff);
+ scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.alphaTest===.5)o.material.color.copy(spriteTint);});
+ for(const b of buildings)b.visible=city;for(const l of lamps)l.visible=city||t==='hutan';for(const w of walks)w.visible=city;
+ for(const tr of trees){tr.visible=forest||bridge;placeTree(tr,tr.position.z);}for(const b of banks)b.visible=bridge;for(const b of bushes)b.visible=t==='hutan';
+ water.visible=bridge||beach;if(bridge)water.position.set(0,-3,-80);else water.position.set(104,-.15,-80);deck.visible=bridge;for(const o of rails)o.visible=bridge;for(const p of posts)p.visible=bridge;for(const g of towers)g.visible=bridge;for(const p of piers)p.visible=bridge;
+ ground.visible=!bridge;ground.position.x=beach?-94:0;const gm=t==='hutan'?grassTex:t==='salju'?snowTex:(desert||beach)?sandTex:null;ground.material.map=gm;ground.material.color.set(gm?0xffffff:night?0x3a3a3c:0x6b665c);ground.material.needsUpdate=true;
+ for(const l of lamps)l.position.x=(l.position.x>0?1:-1)*(forest?5.6:5.9);
+ const c=TH[t];scene.background.set(c.sky);scene.fog.color.set(c.sky);scene.fog.near=c.near;scene.fog.far=c.far;}
+/* ---------- sprite ---------- */
+const TEX={};const geoCache={};
+const shadowTex=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(32,32,2,32,32,32);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
+const shadowGeo=new THREE.PlaneGeometry(1,1);shadowGeo.rotateX(-Math.PI/2);
+const shadowMat=new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false});
+function spriteGeo(nm,h){const k=nm+'|'+h;if(!geoCache[k]){const im=TEX[nm].image;const w=h*im.width/im.height;const g=new THREE.PlaneGeometry(w,h);g.translate(0,h/2,0);g.userData={w};geoCache[k]=g;}return geoCache[k];}
+function makeSprite(nm,h,shadowW){const geo=spriteGeo(nm,h);const mat=new THREE.MeshBasicMaterial({map:TEX[nm],alphaTest:.5,side:THREE.DoubleSide,color:spriteTint.clone()});const m=new THREE.Mesh(geo,mat);scene.add(m);let sh=null;if(shadowW){sh=new THREE.Mesh(shadowGeo,shadowMat);sh.scale.set(shadowW,1,shadowW*.45);sh.position.y=.03;sh.renderOrder=-1;scene.add(sh);}return {mesh:m,shadow:sh,w:geo.userData.w};}
+function killSprite(s){scene.remove(s.mesh);s.mesh.material.dispose();if(s.shadow)scene.remove(s.shadow);}
+
+/* ---------- label kanvas ---------- */
+function makeLabel(w,h,pw,ph){const c=document.createElement('canvas');c.width=pw;c.height=ph;const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));scene.add(mesh);return {c,g:c.getContext('2d'),tex,mesh};}
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+
+/* ---------- partikel & peluru (instanced) ---------- */
+const dummy=new THREE.Object3D();
+const MAXB=900;
+const bulletMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.08,.08,.7),new THREE.MeshBasicMaterial({color:0xffffff}),MAXB);
+bulletMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);bulletMesh.frustumCulled=false;scene.add(bulletMesh);
+const bullets=[];for(let i=0;i<MAXB;i++){bullets.push({alive:false});bulletMesh.setColorAt(i,new THREE.Color(1,1,1));}
+const MAXP=700;
+const partMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.13,.13),new THREE.MeshBasicMaterial({color:0xffffff}),MAXP);
+partMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);partMesh.frustumCulled=false;scene.add(partMesh);
+const parts=[];for(let i=0;i<MAXP;i++){parts.push({alive:false});partMesh.setColorAt(i,new THREE.Color(1,0,0));}
+let pi=0;const tmpC=new THREE.Color();
+function particles(x,y,z,n,col,spd=4,life=.6){for(let k=0;k<n;k++){const idx=pi,p=parts[idx];pi=(pi+1)%MAXP;p.alive=true;p.x=x;p.y=y;p.z=z;p.vx=rand(-1,1)*spd;p.vy=rand(.3,1.4)*spd;p.vz=rand(-1,1)*spd;p.life=p.max=life*rand(.6,1.2);partMesh.setColorAt(idx,tmpC.set(col));}partMesh.instanceColor.needsUpdate=true;}
+const flashTex=canvasTex(128,128,(g,w,h)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,255,230,1)');r.addColorStop(.35,'rgba(255,190,60,.9)');r.addColorStop(1,'rgba(255,80,0,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
+const booms=[];for(let i=0;i<14;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flashTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));s.visible=false;scene.add(s);booms.push({s,t:0,max:0,size:1});}
+function boomFx(x,y,z,size,dur=.45){const b=booms.find(b=>!b.s.visible)||booms[0];b.s.visible=true;b.s.position.set(x,y,z);b.t=0;b.max=dur;b.size=size;}
+
+/* ---------- audio ---------- */
+let actx=null,muted=false,noiseBuf=null,lastShot=0,sfxBus=null,musBus=null;
+if(!save.vol)save.vol={sfx:70,music:45};
+function initAudio(){if(actx){if(actx.state==='suspended')actx.resume();return;}try{actx=new (window.AudioContext||window.webkitAudioContext)();noiseBuf=actx.createBuffer(1,actx.sampleRate,actx.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ sfxBus=actx.createGain();musBus=actx.createGain();sfxBus.connect(actx.destination);musBus.connect(actx.destination);applyVol();startMusic();}catch(e){actx=null;}}
+function applyVol(){if(!actx)return;sfxBus.gain.value=muted?0:save.vol.sfx/100;musBus.gain.value=muted?0:save.vol.music/100*.55;}
+/* musik latar: drum + bass + lead, tempo naik saat bos */
+const BASS=[45,45,48,45,43,43,40,43],LEAD=[69,0,72,0,71,0,67,0,69,0,76,0,74,72,71,0];
+let musStep=0,musNext=0,musTimer=null;
+const mtof=m=>440*Math.pow(2,(m-69)/12);
+function mNote(type,freq,t,dur,vol,glide){const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);if(glide)o.frequency.exponentialRampToValueAtTime(glide,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(musBus);o.start(t);o.stop(t+dur+.02);}
+function mNoise(t,dur,vol,freq,type){const src=actx.createBufferSource();src.buffer=noiseBuf;const f=actx.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=actx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);src.connect(f);f.connect(g);g.connect(musBus);src.start(t,Math.random()*.5,dur+.02);}
+function startMusic(){musNext=actx.currentTime+.1;musTimer=setInterval(()=>{if(!actx)return;const fight=state==='play',bossOn=!!boss;const bpm=bossOn?138:fight?112:84;const st=60/bpm/4;
+ while(musNext<actx.currentTime+.15){const t=musNext,i=musStep%16,bar=Math.floor(musStep/16)%8;
+  if(i%8===0)mNote('sine',150,t,.22,.9,45);
+  if(fight&&i%8===4)mNoise(t,.16,.45,1800,'bandpass');
+  if(fight&&i%2===0)mNoise(t,.04,bossOn?.18:.1,7000,'highpass');
+  if(i%4===0||(fight&&i%4===3))mNote('sawtooth',mtof(BASS[bar]-12),t,st*1.8,.16);
+  if(fight&&bossOn&&LEAD[i])mNote('square',mtof(LEAD[i]),t,st*1.6,.05);
+  if(!fight&&i===0)mNote('triangle',mtof(BASS[bar]+12),t,st*14,.07);
+  musNext+=st;musStep++;}},40);}
+function sfx(kind){if(muted||!actx||!sfxBus)return;const t=actx.currentTime;try{
+ if(kind==='shot'||kind==='boom'){if(kind==='shot'){if(t-lastShot<.055)return;lastShot=t;}
+  const src=actx.createBufferSource();src.buffer=noiseBuf;const f=actx.createBiquadFilter();const g=actx.createGain();
+  if(kind==='shot'){f.type='bandpass';f.frequency.value=1700;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.07);src.start(t,Math.random()*.5,.08);}
+  else{f.type='lowpass';f.frequency.value=420;g.gain.setValueAtTime(.7,t);g.gain.exponentialRampToValueAtTime(.001,t+.7);src.start(t,0,.75);}
+  src.connect(f);f.connect(g);g.connect(sfxBus);}
+ else{const o=actx.createOscillator();const g=actx.createGain();o.type=kind==='hurt'?'sawtooth':'triangle';
+  const f0={pick:660,gate:520,hurt:180,win:440}[kind]||600,f1={pick:1320,gate:880,hurt:90,win:880}[kind]||900;
+  o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+.18);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(sfxBus);o.start(t);o.stop(t+.26);}
+}catch(e){}}
+
+/* ---------- status permainan ---------- */
+let state='load';
+let level=1,dist=0,levelLen=240,scroll=6,scrollTarget=6,events=[],evi=0;
+let px=0,targetX=0,keyL=false,keyR=false,useMouse=false;
+let hp=100,maxHp=100,wpnIdx=0,rateBoost=0,runCoins=0,runKills=0;
+let squad=[],zombies=[],barrels=[],gates=[],boss=null,bossSpawned=false,winT=-1,minionT=0;
+let superT=0,superM=null,monster=null,shake=0,time=0;
+const MAXS=30;
+const FORM=[[0,0]];
+{const c=[];for(let gx=-5;gx<=5;gx++)for(let gz=0;gz<=6;gz++){if(!gx&&!gz)continue;const x=gx*.72+(gz%2?.36:0),z=gz*.62;c.push([x,z,Math.abs(x)+z*1.25]);}c.sort((a,b)=>a[2]-b[2]);for(const k of c)FORM.push([k[0],k[1]]);}
+const dmgMult=()=>1+.2*save.up.dmg;
+const rateMult=()=>(1+.1*save.up.rate)*(1+rateBoost);
+
+function addMember(){const i=squad.length;const nm=i===0?'tentara1':pick(['tentara1','tentara2','tentara1m','tentara2m']);const s=makeSprite(nm,1.8,.9);const mirror=nm.endsWith('m');const o=FORM[i]||[0,4];const m={...s,nm,mirror,x:px+o[0],z:o[1],fireT:Math.random()*.3,ph:Math.random()*6,gunX:s.w*.5*.97,gunY:1.8*.86};squad.push(m);place(m);}
+function removeMember(idx){const m=squad[idx];particles(m.x,1,m.z,10,0xc3161c,3);killSprite(m);squad.splice(idx,1);}
+function setSquad(n){n=clamp(Math.round(n),1,MAXS);while(squad.length<n)addMember();while(squad.length>n)removeMember(squad.length-1);}
+function place(e,y=0){e.mesh.position.set(e.x,y,e.z);if(e.shadow)e.shadow.position.set(e.x,.03,e.z);}
+
+function spawnZombie(type,x,z){const t=ZT[type];const small=type==='normal'||type==='runner';const hm=small?(level<=3?1:1+.25*(level-3)):1+.2*(level-1);const nm=pick(t.imgs);const s=makeSprite(nm,t.h,t.r*2.2);
+ const zz={...s,type,t,x,z,spd:t.speed*D().speed,hp:t.hp*D().hp*(t.boss?1+.45*(level-1):hm),ph:Math.random()*6,flash:0,dead:false,dt:0,vy:0,vx:0,spin:0,atkT:0};
+ zz.max=zz.hp;place(zz);zombies.push(zz);return zz;}
+function horde(){const n=Math.min(26,Math.round((4+level*1.4+Math.random()*3)*D().count));let tanks=0;
+ for(let i=0;i<n;i++){let type='normal';const r=Math.random();
+  if(level>=2&&r<Math.min(.25,.04+.03*level))type='runner';
+  else if(level>=2&&r>.93&&tanks<1+(level>5)){type='tank';tanks++;}
+  else if(level>=3&&r>.86&&r<=.93)type='exploder';
+  spawnZombie(type,rand(-4.3,4.3),-74-rand(0,12));}}
+
+const REWARDS=[
+ {k:'weapon',label:'SENJATA ↑',col:'#ffc93c',w:.14},{k:'shotgun',label:'SHOTGUN',col:'#ffc93c',w:.17},{k:'bazoka',label:'BAZOKA',col:'#ff7a3c',w:.15},{k:'squad',label:'+3 PASUKAN',col:'#8be04e',w:.24},
+ {k:'heal',label:'+30 DARAH',col:'#ff6b6b',w:.11},{k:'coin',label:'+50 KOIN',col:'#ffc93c',w:.1},
+ {k:'super',label:'SUPER SOLDIER',col:'#6cc8ff',w:.05},{k:'monster',label:'MONSTER',col:'#6cc8ff',w:.04}];
+function pickReward(){let pool=REWARDS.filter(r=>!(r.k==='weapon'&&wpnIdx>=WEAPONS.length-1)&&!(r.k==='monster'&&level<2));const tot=pool.reduce((a,r)=>a+r.w,0);let v=Math.random()*tot;for(const r of pool){v-=r.w;if(v<=0)return r;}return pool[0];}
+function spawnBarrel(x,drum,z0=-75){const h=drum?1.25:1.25;const s=makeSprite(drum?'drum':'tong',h,1);const hpv=drum?Math.round(4+level*1.5):Math.round(8+level*4+rand(0,6));
+ const lab=makeLabel(2.3,1.15,256,128);const rw=drum?null:pickReward();
+ const b={...s,x,z:z0,hp:hpv,drum,rw,lab,h};place(b);drawBarrel(b);barrels.push(b);}
+function drawBarrel(b){const g=b.lab.g,c=b.lab.c;g.clearRect(0,0,c.width,c.height);
+ const label=b.drum?'MELEDAK':b.rw.label,col=b.drum?'#ff7a3c':b.rw.col;g.font='800 26px Rubik, sans-serif';const tw=g.measureText(label).width+30;
+ g.fillStyle='rgba(29,35,43,.92)';rr(g,128-tw/2,4,tw,38,19);g.fill();g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.fillText(label,128,24);
+ g.font='64px "Black Ops One", Impact, sans-serif';g.lineWidth=8;g.strokeStyle='#2a1606';g.strokeText(String(b.hp),128,92);g.fillStyle='#fff';g.fillText(String(b.hp),128,92);b.lab.tex.needsUpdate=true;}
+function gateOpts(){const good=[{type:'add',v:Math.round(rand(2,4)+level*.6)},{type:'mul',v:2},{type:'rate',v:20}];const g=squad.length<6?pick(good):pick([good[0],good[2],good[0]]);const bad={type:'add',v:-Math.round(rand(1,3)+level*.5)};return Math.random()<.5?[g,bad]:[bad,g];}
+function spawnGates(z0=-75){const opts=gateOpts();const pair={z:z0,used:false,items:[]};
+ [-1,1].forEach((side,i)=>{const o=opts[i];const grp=new THREE.Group();
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(4.3,2.5),new THREE.MeshBasicMaterial({color:0x2f8cff,transparent:true,opacity:.55,depthWrite:false,side:THREE.DoubleSide}));panel.position.y=1.45;
+  const postM=new THREE.MeshLambertMaterial({color:0xd7dde3});const p1=new THREE.Mesh(new THREE.BoxGeometry(.18,2.9,.18),postM);p1.position.set(-2.2,1.45,0);const p2=p1.clone();p2.position.x=2.2;
+  const lab=makeLabel(3.6,2.1,256,150);scene.remove(lab.mesh);lab.mesh.position.set(0,1.5,.02);grp.add(panel,p1,p2,lab.mesh);
+  grp.position.set(side*2.45,0,z0);scene.add(grp);
+  const it={...o,side,grp,panel,lab,hits:0,cx:side*2.45};drawGate(it);pair.items.push(it);});
+ gates.push(pair);}
+function gateGood(it){return it.type!=='add'||it.v>0;}
+function drawGate(it){const g=it.lab.g,c=it.lab.c;g.clearRect(0,0,c.width,c.height);const good=gateGood(it);it.panel.material.color.set(good?0x2f8cff:0xff3b3b);
+ const big=it.type==='mul'?'×'+it.v:it.type==='rate'?'+'+it.v+'%':(it.v>0?'+':'−')+Math.abs(it.v);const sub=it.type==='rate'?'TEMBAKAN':'PASUKAN';
+ g.textAlign='center';g.textBaseline='middle';g.font='84px "Black Ops One", Impact, sans-serif';g.fillStyle='#fff';g.shadowColor='rgba(0,0,0,.4)';g.shadowBlur=6;g.fillText(big,128,62);g.shadowBlur=0;g.font='800 24px Rubik, sans-serif';g.fillText(sub,128,124);it.lab.tex.needsUpdate=true;}
+
+function buildLevel(){levelLen=220+level*30;events=[];evi=0;
+ for(let d=12;d<levelLen;d+=rand(8.5,13))events.push({d,type:'horde'});
+ const seq=['barrels','gate','barrels','gate','drums'];let k=Math.floor(Math.random()*5);for(let d=38;d<levelLen-85;d+=rand(28,40))events.push({d,type:seq[k++%5]});
+ events.sort((a,b)=>a.d-b.d);}
+function clearWorld(){for(const z of zombies)killSprite(z);zombies=[];for(const b of barrels){killSprite(b);scene.remove(b.lab.mesh);b.lab.tex.dispose();}barrels=[];
+ for(const p of gates)for(const it of p.items){scene.remove(it.grp);it.lab.tex.dispose();}gates=[];for(const m of squad)killSprite(m);squad=[];
+ if(superM){killSprite(superM);superM=null;}superT=0;if(monster){killSprite(monster);scene.remove(monster.ring);monster=null;}
+ for(const b of bullets)b.alive=false;for(const p of parts)p.alive=false;boss=null;}
+function startLevel(){clearWorld();buildLevel();dist=0;scroll=scrollTarget=6;bossSpawned=false;winT=-1;minionT=0;px=targetX=0;
+ maxHp=100+20*save.up.hp;hp=maxHp;wpnIdx=Math.min(save.up.wpn,WEAPONS.length-1);rateBoost=0;runCoins=0;runKills=0;
+ setSquad(1+save.up.squad);$('hLevel').textContent='STAGE '+level;setTheme(themeOf(level));$('hArea').textContent=AREAS[theme];$('bossBar').style.display='none';
+ setState('play');toast('STAGE '+level,'#fff');}
+
+/* ---------- tembakan ---------- */
+let bi=0;
+function shoot(x,y,z,w,dm){for(let p=0;p<w.pellets;p++){let b=null,bix=-1;for(let k=0;k<MAXB;k++){const j=(bi+k)%MAXB,c=bullets[j];if(!c.alive){b=c;bix=j;bi=(j+1)%MAXB;break;}}if(!b)break;
+ const a=(w.pellets>1?(p/(w.pellets-1)-.5)*w.spread*2:0)+rand(-1,1)*w.spread*(w.pellets>1?.3:1);
+ b.alive=true;b.splash=w.splash||0;b.x=x;b.y=y;b.z=z;b.pz=z;b.vx=Math.sin(a)*w.speed;b.vz=-Math.cos(a)*w.speed;b.life=w.range/w.speed;b.dmg=w.dmg*dm;b.size=w.size;
+ bulletMesh.setColorAt(bix,tmpC.set(w.color));}bulletMesh.instanceColor.needsUpdate=true;}
+function fire(m,dt,w,share){m.fireT-=dt;if(m.fireT>0)return;const rate=w.rate*rateMult()*share;m.fireT+=1/rate;if(m.fireT<0)m.fireT=0;
+ const gx=m.x+(m.mirror?-m.gunX:m.gunX);shoot(gx,m.gunY,m.z-.3,w,dmgMult());particles(gx,m.gunY,m.z-.4,1,w.color,1.2,.08);sfx('shot');}
+
+function hurtSquad(dmg,x){if(squad.length>1){let bi2=1,bd=1e9;for(let i=1;i<squad.length;i++){const d=Math.abs(squad[i].x-x);if(d<bd){bd=d;bi2=i;}}removeMember(bi2);}else{hp-=dmg;sfx('hurt');shake=Math.max(shake,.25);particles(squad[0].x,1.2,0,8,0xc3161c,3);if(hp<=0){hp=0;gameOver();}}}
+let lastBoom=0;
+function rocketBoom(x,z,r,dmg,skip){boomFx(x,1.1,z,r*1.5,.35);particles(x,1,z,10,0xff9a2a,4,.5);if(actx&&actx.currentTime-lastBoom>.12){lastBoom=actx.currentTime;sfx('boom');}
+ for(const zz of zombies)if(zz!==skip&&!zz.dead&&Math.hypot(zz.x-x,zz.z-z)<r+zz.t.r*.5)damage(zz,dmg,true);}
+function hitMember(k,dmg,zz){dmg*=D().dmg;const m=squad[k];particles(m.x,1.3,m.z,12,0xc3161c,3.5,.5);particles(zz.x,1.4,zz.z+.3,6,0xffffff,2,.25);
+ if(k>0){removeMember(k);hurtFx(.45);}else{hp-=dmg;sfx('hurt');shake=Math.max(shake,.3);hurtFx(1);if(hp<=0){hp=0;gameOver();}}}
+function hurtFx(a){const el=$('hurtFx');el.style.transition='none';el.style.opacity=a;requestAnimationFrame(()=>{el.style.transition='opacity .6s';el.style.opacity=0;});}
+function explode(x,z,r,dmg,hurtsSquad){boomFx(x,1.2,z,r*1.6);particles(x,1,z,30,0xff9a2a,6,.7);particles(x,1,z,14,0x3a3a3a,4,.9);sfx('boom');shake=Math.max(shake,.5);
+ for(const zz of zombies)if(!zz.dead&&Math.hypot(zz.x-x,zz.z-z)<r+zz.t.r)damage(zz,dmg,true);
+ if(hurtsSquad&&z>-3.5){for(let i=squad.length-1;i>=1;i--)if(Math.hypot(squad[i].x-x,squad[i].z-z)<r*.8)removeMember(i);if(Math.hypot(squad[0].x-x,z)<r*.8){hp-=15;hurtFx(1);if(hp<=0){hp=0;gameOver();}}}}
+function damage(zz,d,noKnock){zz.hp-=d;zz.flash=.07;if(!noKnock&&!zz.t.heavy)zz.z-=.06;particles(zz.x,zz.t.h*.6,zz.z+.1,zz.t.explode?3:2,zz.t.explode?0x8cff3c:0xb3141a,2.2,.45);if(zz.hp<=0)killZombie(zz,false);}
+function killZombie(zz,fly){if(zz.dead)return;zz.dead=true;zz.dt=0;zz.mesh.material.transparent=true;
+ if(fly){zz.vy=rand(7,10);zz.vx=(zz.x>=(monster?monster.x:0)?1:-1)*rand(5,8);zz.spin=rand(-8,8);}
+ const c=Math.round(zz.t.coin*(1+.15*(level-1))*D().coin);runCoins+=c;save.coins+=c;runKills++;save.kills++;
+ particles(zz.x,zz.t.h*.5,zz.z,zz.t.boss?40:8,zz.t.explode?0x8cff3c:0xb3141a,zz.t.boss?6:3.5,.7);
+ if(zz.t.explode)explode(zz.x,zz.z,3.6,40,true);
+ if(zz.t.boss){explode(zz.x,zz.z,4,0,false);boomFx(zz.x,3,zz.z,10,.8);winT=2.2;$('bossBar').style.display='none';boss=null;}}
+
+function clearProps(){for(const b of barrels){particles(b.x,.8,b.z,10,b.drum?0xff5a3c:0x9a6a32,3,.5);killSprite(b);scene.remove(b.lab.mesh);b.lab.tex.dispose();}barrels=[];
+ for(const p of gates){for(const it of p.items){particles(it.cx,1.5,p.z,14,0x6cb8ff,3,.5);scene.remove(it.grp);it.lab.tex.dispose();}}gates=[];}
+function giveReward(r,x,z){sfx('pick');particles(x,1,z,16,r.col,4,.6);
+ if(r.k==='shotgun'||r.k==='bazoka'){wpnIdx=WEAPONS.findIndex(w=>w.name.toLowerCase()===r.k);toast('SENJATA: '+WEAPONS[wpnIdx].name.toUpperCase(),r.col);}
+ else if(r.k==='weapon'){wpnIdx=Math.min(WEAPONS.length-1,wpnIdx+1);toast('SENJATA: '+WEAPONS[wpnIdx].name.toUpperCase(),'#ffc93c');}
+ else if(r.k==='squad'){setSquad(squad.length+3);toast('+3 PASUKAN','#8be04e');}
+ else if(r.k==='heal'){hp=Math.min(maxHp,hp+30);toast('+30 DARAH','#ff6b6b');}
+ else if(r.k==='coin'){runCoins+=50;save.coins+=50;toast('+50 KOIN','#ffc93c');}
+ else if(r.k==='super')activateSuper();else if(r.k==='monster')activateMonster();}
+function activateSuper(){superT=15;if(!superM){const s=makeSprite('super4',2.35,1.2);superM={...s,x:px+1.4,z:.8,fireT:0,mirror:false,gunX:s.w*.5*.95,gunY:2.35*.9};place(superM);}toast('SUPER SOLDIER!','#6cc8ff');}
+function activateMonster(){if(monster){monster.t=Math.max(monster.t,10);return;}const s=makeSprite('kawan',5.2,3);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(2,2.4,40),new THREE.MeshBasicMaterial({color:0x8cd2ff,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.05;scene.add(ring);
+ monster={...s,ring,x:clamp(px,-3,3),z:2,t:10,ph:0};place(monster);toast('MONSTER PENJAGA!','#6cc8ff');shake=.4;}
+
+/* ---------- HUD ---------- */
+let toastT=0;function toast(txt,col){const el=$('toast');el.textContent=txt;el.style.color=col||'#fff';el.style.opacity=1;toastT=1.3;}
+let hudT=0;
+function updHud(){$('hCoins').textContent=fmt(save.coins);$('hKills').textContent=fmt(runKills);$('hSquad').textContent=squad.length;
+ const w=superM?SUPERW:WEAPONS[wpnIdx];$('hWpn').textContent=WEAPONS[wpnIdx].name;$('hWpnLv').textContent='SENJATA · LV '+(wpnIdx+1)+(rateBoost>0?' · +'+Math.round(rateBoost*100)+'% tembak':'');
+ $('hHp').style.width=(hp/maxHp*100)+'%';$('hHpTxt').textContent=Math.ceil(hp)+' / '+maxHp;
+ const pr=Math.min(1,dist/levelLen);$('hProg').style.width=(pr*100)+'%';$('hProgTxt').textContent=bossSpawned?'Kalahkan bos!':Math.floor(pr*100)+'% menuju bos';
+ if(boss){$('bossHp').style.width=Math.max(0,boss.hp/boss.max*100)+'%';}
+ let h='';if(superT>0)h+=`<div class="badge"><b><span>SUPER SOLDIER</span><span>${Math.ceil(superT)} dtk</span></b></div>`;if(monster)h+=`<div class="badge"><b><span>MONSTER PENJAGA</span><span>${Math.ceil(monster.t)} dtk</span></b></div>`;$('badges').innerHTML=h;}
+
+/* ---------- loop ---------- */
+let last=performance.now(),fpsN=0,fpsT=0;
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(state==='play')update(dt);else if(state!=='load')ambient(dt);render(dt);}
+function ambient(dt){time+=dt;for(const m of squad){m.mesh.position.y=Math.abs(Math.sin(time*6+m.ph))*.02;}}
+function scrollWorld(dt){const s=scroll*dt;roadTex.offset.y+=s/ROAD_TILE;walkTex.offset.y+=s/4;
+ for(const b of buildings){b.position.z+=s;if(b.position.z-b.userData.d/2>16){let minZ=1e9;for(const o of buildings)if(o.userData.side===b.userData.side)minZ=Math.min(minZ,o.position.z-o.userData.d/2);placeBuilding(b,minZ-rand(.3,2));}}
+ for(const l of lamps){l.position.z+=s;if(l.position.z>14)l.position.z-=160;}
+ if(ground.material.map)ground.material.map.offset.y+=s/5;
+ if(theme==='gurun')for(const o of deserts){o.position.z+=s;if(o.position.z>16)o.position.z-=162;}
+ if(theme==='pantai'){beachStrip.material.map.offset.y+=0;waterTex.offset.x+=s/30;waterTex.offset.y=Math.sin(time*.5)*.05;for(const p of palms){p.position.z+=s;if(p.position.z>16)p.position.z-=161;}}
+ if(theme==='salju'){const a=snowGeo.attributes.position.array;for(let i=0;i<snowN;i++){a[i*3+1]-=2.2*.016;a[i*3+2]+=s;a[i*3]+=Math.sin(time+i)*.004;if(a[i*3+1]<0)a[i*3+1]=16;if(a[i*3+2]>12)a[i*3+2]-=82;}snowGeo.attributes.position.needsUpdate=true;}
+ if(theme==='hutan'||theme==='salju'){for(const t of trees){t.position.z+=s;if(t.position.z>16)placeTree(t,t.position.z-46*3.6);}for(const b of bushes){b.position.z+=s;if(b.position.z>16)b.position.z-=160;}}
+ if(theme==='jembatan'){for(const t of trees){t.position.z+=s;if(t.position.z>16)placeTree(t,t.position.z-46*3.6);}waterTex.offset.y+=s/5;waterTex.offset.x=Math.sin(time*.4)*.05;for(const p of posts){p.position.z+=s;if(p.position.z>14)p.position.z-=160;}for(const g of towers){g.position.z+=s;if(g.position.z>16)g.position.z-=180;}for(const p of piers){p.position.z+=s;if(p.position.z>20)p.position.z-=204;}}}
+function update(dt){time+=dt;
+ // gerak pemain
+ if(keyL||keyR){useMouse=false;targetX+=(keyR-keyL)*40*dt;}
+ targetX=clamp(targetX,-4.85,4.85);if(useMouse)px=targetX;else px+=(targetX-px)*Math.min(1,dt*40);
+ scroll+=(scrollTarget-scroll)*Math.min(1,dt*1.5);scrollWorld(dt);dist+=scroll*dt;
+ // jadwal
+ while(evi<events.length&&events[evi].d<=dist){const e=events[evi++];
+  if(e.type==='horde')horde();
+  else if(e.type==='gate')spawnGates();
+  else if(e.type==='barrels'){if(Math.random()<.5)spawnBarrel(rand(-3.5,3.5),false);else{spawnBarrel(-2.4,false);spawnBarrel(2.4,false);}}
+  else if(e.type==='drums'){spawnBarrel(rand(-3.8,-.8),true);if(Math.random()<.6)spawnBarrel(rand(.8,3.8),true);}}
+ if(!bossSpawned&&dist>=levelLen){bossSpawned=true;scrollTarget=0;const fin=level%5===0;boss=spawnZombie(fin?'final':'boss',0,-58);
+  if(!fin){killSprite(boss);const nm=level%2?'bos1':'bos4';const s=makeSprite(nm,ZT.boss.h,ZT.boss.r*2.2);Object.assign(boss,s);place(boss);}
+  $('bossName').textContent=fin?'RAJA KADAL KRISTAL':(level%2?'SI PIPA KARAT':'SI IKAT MERAH');$('bossBar').style.display='block';toast('BOS MUNCUL!','#ff5a4a');clearProps();shake=.6;sfx('boom');}
+ if(bossSpawned&&boss){minionT-=dt;if(minionT<=0){minionT=7;for(let i=0;i<3+Math.min(6,level);i++)spawnZombie(Math.random()<.2&&level>1?'runner':'normal',rand(-4.2,4.2),-62-rand(0,8));}}
+ // pasukan
+ const w=WEAPONS[wpnIdx];
+ squad.forEach((m,i)=>{const o=FORM[i]||[0,4];const tx=clamp(px+o[0],-5,5);m.x+=(tx-m.x)*Math.min(1,dt*70);m.z+=(o[1]-m.z)*Math.min(1,dt*5);
+  place(m,Math.abs(Math.sin(time*9+m.ph))*.05);m.mesh.rotation.z=Math.sin(time*9+m.ph)*.02;fire(m,dt,w,i===0?1:.55);});
+ if(superM){superT-=dt;superM.x+=(clamp(px+1.5,-4.4,4.4)-superM.x)*Math.min(1,dt*28);superM.z+=(.9-superM.z)*Math.min(1,dt*4);place(superM,Math.abs(Math.sin(time*7))*.04);fire(superM,dt,SUPERW,1);
+  if(superT<=0){particles(superM.x,1.2,superM.z,20,0x6cc8ff,3);killSprite(superM);superM=null;}}
+ if(monster){const mo=monster;mo.t-=dt;mo.z-=4.2*dt;mo.x+=(clamp(px,-3,3)-mo.x)*dt*.8;mo.ph+=dt;place(mo,Math.abs(Math.sin(mo.ph*4))*.15);mo.mesh.rotation.z=Math.sin(mo.ph*4)*.05;
+  mo.ring.position.set(mo.x,.05,mo.z);const rs=1+((mo.ph*1.8)%1)*.8;mo.ring.scale.set(rs,rs,rs);mo.ring.material.opacity=.8*(1-((mo.ph*1.8)%1));
+  if(Math.sin(mo.ph*4)>.97)shake=Math.max(shake,.12);
+  for(const zz of zombies)if(!zz.dead&&Math.abs(zz.x-mo.x)<2.6+zz.t.r&&Math.abs(zz.z-mo.z)<1.6+zz.t.r*.5){if(zz.t.boss){damage(zz,180*dt,true);}else killZombie(zz,true);}
+  if(mo.t<=0||mo.z<-62){particles(mo.x,2,mo.z,30,0x6cc8ff,4);killSprite(mo);scene.remove(mo.ring);monster=null;}}
+ // peluru
+ for(let i=0;i<MAXB;i++){const b=bullets[i];if(!b.alive)continue;b.pz=b.z;b.x+=b.vx*dt;b.z+=b.vz*dt;b.life-=dt;if(b.life<=0||b.z<-80){b.alive=false;continue;}
+  let hit=false;
+  for(const zz of zombies){if(zz.dead)continue;const r=zz.t.r;if(Math.abs(zz.x-b.x)<r&&zz.z>b.z-.4&&zz.z<b.pz+.4){damage(zz,b.dmg);if(b.splash)rocketBoom(b.x,zz.z,b.splash,b.dmg*.7,zz);hit=true;break;}}
+  if(!hit)for(const br of barrels){if(br.hp>0&&Math.abs(br.x-b.x)<.55&&br.z>b.z-.4&&br.z<b.pz+.4){br.hp=Math.max(0,br.hp-(b.splash?3:1));if(b.splash)boomFx(b.x,1,br.z,2.2,.3);drawBarrel(br);particles(b.x,.9,br.z+.3,1,br.drum?0xff5a3c:0xb07a3a,2,.3);hit=true;
+     if(br.hp<=0){if(br.drum)explode(br.x,br.z,4.2,45,true);else{particles(br.x,.8,br.z,18,0x9a6a32,4,.7);giveReward(br.rw,br.x,br.z);}br.gone=true;}break;}}
+  if(!hit)for(const p of gates){if(p.used)continue;if(p.z>b.z-.3&&p.z<b.pz+.3){for(const it of p.items){if(Math.abs(it.cx-b.x)<2.2){it.hits++;hit=true;
+     if(it.type==='add'&&it.hits%(3+Math.floor(level/2))===0&&it.v<15){it.v++;if(it.v===0)it.v=1;drawGate(it);}
+     else if(it.type==='rate'&&it.hits%7===0&&it.v<60){it.v+=5;drawGate(it);}break;}}if(hit)break;}}
+  if(hit)b.alive=false;}
+ // zombie
+ for(let i=zombies.length-1;i>=0;i--){const zz=zombies[i];
+  if(zz.dead){zz.dt+=dt;if(zz.vy||zz.vx){zz.vy-=20*dt;zz.mesh.position.y=Math.max(0,zz.mesh.position.y+zz.vy*dt);zz.x+=zz.vx*dt;zz.mesh.position.x=zz.x;zz.mesh.rotation.z+=zz.spin*dt;}
+   else{zz.mesh.rotation.x=-Math.min(1.45,zz.dt*5);}zz.mesh.material.opacity=Math.max(0,1-Math.max(0,zz.dt-.35)*2.2);if(zz.shadow)zz.shadow.visible=false;
+   if(zz.dt>.85){killSprite(zz);zombies.splice(i,1);}continue;}
+  const sp=zz.spd;zz.z+=(scroll+sp)*dt;zz.ph+=dt*(1.5+sp*1.6);
+  if(zz.type==='normal'||zz.type==='exploder')zz.x+=clamp(px-zz.x,-1,1)*.18*dt;
+  place(zz,Math.abs(Math.sin(zz.ph))*(zz.t.heavy?.12:.07));zz.mesh.rotation.z=Math.sin(zz.ph)*(zz.type==='runner'?.09:.06);
+  if(zz.flash>0){zz.flash-=dt;zz.mesh.material.color.setRGB(2.2,.7,.7);}else zz.mesh.material.color.copy(spriteTint);
+  if(zz.t.heavy)zz.x+=clamp(px-zz.x,-1,1)*(zz.t.boss?1.3:.5)*dt;
+  if(zz.z>-1.6){const reach=zz.t.r+.28,dzR=.55+(zz.t.heavy?zz.t.r*.5:0);let tgt=-1;
+   for(let k=0;k<squad.length;k++){const m=squad[k];if(Math.abs(m.x-zz.x)<reach&&Math.abs(m.z-zz.z)<dzR){tgt=k;break;}}
+   if(tgt>=0){
+    if(zz.t.explode){killZombie(zz,false);continue;}
+    if(zz.t.heavy){zz.atkT-=dt;if(zz.atkT<=0){zz.atkT=.9;zz.flash=.15;hitMember(tgt,zz.t.dmg,zz);zz.z-=zz.t.boss?4.5:3;shake=Math.max(shake,zz.t.boss?.6:.35);}}
+    else{hitMember(tgt,zz.t.dmg,zz);zz.dead=true;zz.dt=.6;zz.mesh.material.transparent=true;}}}
+  if(zz.t.boss&&zz.z>2.5)zz.z=-10;
+  if(zz.z>4){killSprite(zz);zombies.splice(i,1);}}
+ // tong
+ for(let i=barrels.length-1;i>=0;i--){const b=barrels[i];b.z+=scroll*dt;place(b);b.lab.mesh.position.set(b.x,b.h*.7,b.z+.3);
+  if(b.gone||b.z>4){killSprite(b);scene.remove(b.lab.mesh);b.lab.tex.dispose();barrels.splice(i,1);}}
+ // gerbang
+ for(let i=gates.length-1;i>=0;i--){const p=gates[i];p.z+=scroll*dt;for(const it of p.items)it.grp.position.z=p.z;
+  if(!p.used&&p.z>=-.2){p.used=true;const it=p.items[px<0?0:1];const before=squad.length;
+   if(it.type==='add')setSquad(before+it.v);else if(it.type==='mul')setSquad(before*it.v);else rateBoost+=it.v/100;
+   const good=gateGood(it);sfx(good?'gate':'hurt');toast(it.type==='rate'?'+'+it.v+'% TEMBAKAN':(squad.length-before>=0?'+':'')+(squad.length-before)+' PASUKAN',good?'#6cb8ff':'#ff5a4a');
+   for(const o of p.items)o.panel.material.opacity=.2;}
+  if(p.z>6){for(const it of p.items){scene.remove(it.grp);it.lab.tex.dispose();}gates.splice(i,1);}}
+ // menang
+ if(winT>0){winT-=dt;if(winT<=0)levelDone();}
+ hudT-=dt;if(hudT<=0){hudT=.1;updHud();}}
+
+function render(dt){
+ // partikel
+ for(let i=0;i<MAXP;i++){const p=parts[i];if(p.alive){p.life-=dt;if(p.life<=0)p.alive=false;else{p.vy-=14*dt;p.x+=p.vx*dt;p.y=Math.max(.05,p.y+p.vy*dt);p.z+=p.vz*dt+(state==='play'?scroll*dt:0);}}
+  const s=p.alive?Math.max(.2,p.life/p.max):0;dummy.position.set(p.x||0,p.y||0,p.z||0);dummy.rotation.set(0,0,0);dummy.scale.set(s,s,s);dummy.updateMatrix();partMesh.setMatrixAt(i,dummy.matrix);}
+ partMesh.instanceMatrix.needsUpdate=true;
+ for(let i=0;i<MAXB;i++){const b=bullets[i];if(b.alive){dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(0,Math.atan2(b.vx,b.vz),0);dummy.scale.set(b.size,b.size,b.size);}else dummy.scale.set(0,0,0);dummy.updateMatrix();bulletMesh.setMatrixAt(i,dummy.matrix);}
+ bulletMesh.instanceMatrix.needsUpdate=true;
+ for(const b of booms){if(!b.s.visible)continue;b.t+=dt;const k=b.t/b.max;if(k>=1){b.s.visible=false;continue;}const sc=b.size*(.4+k*.9);b.s.scale.set(sc,sc,1);b.s.material.opacity=1-k;}
+ if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
+ shake=Math.max(0,shake-dt*1.6);const sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;
+ const cx=px*.08;camera.position.set(cx+sx,7.6+sy,10.4);camera.lookAt(cx,.9,-12);
+ renderer.render(scene,camera);}
+
+/* ---------- layar ---------- */
+function setState(s){state=s;for(const id of ['scMenu','scShop','scPause','scOver','scStage','scSnd'])$(id).classList.remove('on');if(s==='stage'){renderStages();$('scStage').classList.add('on');}
+ if(s==='menu'){$('scMenu').classList.add('on');$('menuLvl').textContent='Stage '+save.level;$('menuCoins').textContent=fmt(save.coins);$('menuBest').textContent=save.best;$('menuKills').textContent=fmt(save.kills);renderDiff();}
+ if(s==='shop')$('scShop').classList.add('on');if(s==='pause')$('scPause').classList.add('on');if(s==='over')$('scOver').classList.add('on');
+ const hudOn=s==='play'||s==='pause';for(const el of document.querySelectorAll('.hud'))el.style.visibility=hudOn?'visible':'hidden';}
+let shopMode='menu',lastResult=null;
+function levelDone(){sfx('win');const stars=hp/maxHp>.7?3:hp/maxHp>.35?2:1;lastResult={level,kills:runKills,coins:runCoins,squad:squad.length,hp:Math.round(hp/maxHp*100),stars};
+ level++;save.level=level;save.best=Math.max(save.best,level);persist();openShop('win');}
+function gameOver(){if(state!=='play')return;persist();$('overTxt').textContent=`Stage ${level} · ${runKills} zombie dibunuh · +${fmt(runCoins)} koin. Koin tetap tersimpan, pakai untuk upgrade lalu coba lagi.`;setState('over');}
+function openShop(mode){shopMode=mode;renderShop();setState('shop');}
+function renderShop(){const L=$('shopLeft');
+ if(shopMode==='win'&&lastResult){const r=lastResult;const star=on=>`<svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" fill="${on?'#ffc93c':'#3a4450'}"/></svg>`;
+  L.innerHTML=`<div><div style="color:var(--green);font-weight:700">Bos dikalahkan</div><h2 class="title" style="margin:4px 0 0;font-size:46px;line-height:1">STAGE ${r.level}<br>SELESAI!</h2></div>
+  <div style="display:flex;flex-direction:column;gap:2px;border-radius:14px;overflow:hidden">${[['Zombie dibunuh',r.kills],['Pasukan tersisa',r.squad],['Darah tersisa',r.hp+'%'],['Koin didapat','+'+fmt(r.coins)]].map(([a,b])=>`<div style="display:flex;justify-content:space-between;padding:12px 16px;background:#20262d"><span style="color:#b8c2cd">${a}</span><b>${b}</b></div>`).join('')}</div>
+  <div style="display:flex;gap:4px;align-items:center">${star(1)}${star(r.stars>1)}${star(r.stars>2)}<span style="margin-left:8px;font-size:14px;color:#b8c2cd">Bintang dari sisa darah</span></div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:auto"><button class="primary" data-act="next" style="height:58px;font-size:21px">LANJUT STAGE ${level}</button><button data-act="menu">Menu</button></div>`;}
+ else{L.innerHTML=`<div><h2 class="title" style="margin:0;font-size:40px;line-height:1">PERSIAPAN</h2><p style="color:#b8c2cd">Pakai koin untuk memperkuat pasukan sebelum turun ke jalan.</p></div><div style="display:flex;flex-direction:column;gap:10px;margin-top:auto"><button class="primary" data-act="next" style="height:58px;font-size:21px">MAIN STAGE ${save.level}</button><button data-act="menu">Menu</button></div>`;}
+ $('shopCoins').textContent=fmt(save.coins);
+ $('shopGrid').innerHTML=UPG.map(u=>{const lv=save.up[u.k],max=lv>=u.max,c=upCost(u);const dots=Array.from({length:u.max},(_,i)=>`<i style="${i<lv?'background:'+u.col:''}"></i>`).join('');
+  const extra=u.k==='wpn'?`Sekarang: ${WEAPONS[lv].name}`:`Lv ${lv} / ${u.max}`;
+  return `<div class="up"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:17px">${u.name}</b><span style="font-size:13px;color:#b8c2cd;white-space:nowrap">${extra}</span></div><div style="font-size:14px;color:#b8c2cd">${u.desc}</div><div class="dots">${dots}</div><button class="primary" data-buy="${u.k}" ${max||save.coins<c?'disabled':''}>${max?'Maksimal':'Beli · '+fmt(c)}</button></div>`;}).join('');}
+$('scShop').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.buy){const u=UPG.find(x=>x.k===b.dataset.buy);const c=upCost(u);if(save.coins>=c&&save.up[u.k]<u.max){save.coins-=c;save.up[u.k]++;persist();sfx('pick');renderShop();}}
+ else if(b.dataset.act==='next'){level=save.level;initAudio();startLevel();}
+ else if(b.dataset.act==='menu'){clearWorld();setSquad(1);setState('menu');}});
+$('btnPlay').onclick=()=>{initAudio();if(actx&&actx.state==='suspended')actx.resume();level=save.level;startLevel();};
+$('btnShop').onclick=()=>{initAudio();openShop('menu');};
+function renderDiff(){for(const b of document.querySelectorAll('#diffRow button')){const on=b.dataset.diff===save.diff;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',on);}$('diffDesc').textContent=D().desc;}
+$('diffRow').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;save.diff=b.dataset.diff;persist();renderDiff();});
+function renderStages(){const n=Math.max(36,Math.ceil((save.best+6)/6)*6);let h='';for(let i=1;i<=n;i++){const open=i<=save.best,boss=i%5===0;h+=`<button data-st="${i}" class="${i===save.level?'cur ':''}${boss?'boss':''}" ${open?'':'disabled'}><span>Stage ${i}</span><small>${open?AREAS[themeOf(i)]+(boss?' · Bos besar':''):'Terkunci'}</small></button>`;}$('stGrid').innerHTML=h;}
+$('stGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;initAudio();level=+b.dataset.st;save.level=level;persist();startLevel();});
+$('btnStage').onclick=()=>setState('stage');$('btnStageBack').onclick=()=>setState('menu');
+$('btnReset').onclick=()=>{save.level=1;persist();setState('menu');};
+$('btnPause').onclick=()=>{if(state==='play')setState('pause');};
+$('btnResume').onclick=()=>setState('play');
+let sndFrom='menu';
+function openSnd(from){sndFrom=from;initAudio();$('volSfx').value=save.vol.sfx;$('volMus').value=save.vol.music;updSnd();setState('snd');$('scSnd').classList.add('on');}
+function updSnd(){$('volSfxV').textContent=save.vol.sfx+'%';$('volMusV').textContent=save.vol.music+'%';$('btnMuteAll').textContent=muted?'Nyalakan semua suara':'Matikan semua suara';applyVol();}
+function toggleMute(){muted=!muted;updSnd();toast(muted?'SUARA MATI':'SUARA NYALA','#fff');}
+$('volSfx').oninput=e=>{save.vol.sfx=+e.target.value;updSnd();persist();};$('volSfx').onchange=()=>sfx('shot');
+$('volMus').oninput=e=>{save.vol.music=+e.target.value;updSnd();persist();};
+$('btnMuteAll').onclick=()=>{muted=!muted;updSnd();};
+$('btnSndBack').onclick=()=>setState(sndFrom);
+$('btnSnd').onclick=()=>openSnd('pause');$('btnSnd2').onclick=()=>openSnd('menu');
+$('btnQuit').onclick=()=>{persist();clearWorld();setSquad(1);setState('menu');};
+$('btnRetry').onclick=()=>startLevel();
+$('btnOverShop').onclick=()=>openShop('menu');
+$('btnOverMenu').onclick=()=>{clearWorld();setSquad(1);setState('menu');};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(k==='a'||k==='arrowleft'){keyL=true;e.preventDefault();}if(k==='d'||k==='arrowright'){keyR=true;e.preventDefault();}
+ if(k==='p'||k==='escape'){if(state==='play')setState('pause');else if(state==='pause')setState('play');}
+ if(k==='m')toggleMute();
+ if(k==='enter'&&state==='menu')$('btnPlay').click();});
+addEventListener('pointerdown',()=>initAudio(),{once:true});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k==='a'||k==='arrowleft')keyL=false;if(k==='d'||k==='arrowright')keyR=false;});
+function pointerX(cx){useMouse=true;targetX=((cx/innerWidth)*2-1)*11;}
+addEventListener('mousemove',e=>{if(state==='play')pointerX(e.clientX);});
+let tX0=0,tP0=0;
+addEventListener('touchstart',e=>{if(e.touches[0]){tX0=e.touches[0].clientX;tP0=targetX;}},{passive:true});
+addEventListener('touchmove',e=>{if(state==='play'&&e.touches[0]){useMouse=true;targetX=tP0+(e.touches[0].clientX-tX0)/innerWidth*18;}},{passive:true});
+if(matchMedia('(pointer:coarse)').matches){$('botR').innerHTML='Geser jari ke kiri–kanan untuk bergerak<br>Tembak otomatis';}
+window.__appPause=()=>{keyL=keyR=false;if(state==='play')setState('pause');};
+window.__appBack=()=>{if(state==='play'){setState('pause');return 'ok';}if(state==='pause'){setState('play');return 'ok';}if(state==='menu'||state==='load')return 'exit';if(state==='snd'){setState(sndFrom);return 'ok';}clearWorld();setSquad(1);setState('menu');return 'ok';};
+addEventListener('blur',()=>{keyL=keyR=false;if(state==='play')setState('pause');});
+
+setTheme(themeOf(save.level));
+if(window.AndroidApp){try{AndroidApp.setOrientation('landscape');}catch(e){}$('btnApps').style.display='';$('btnApps').onclick=()=>{persist();try{AndroidApp.exit();}catch(e){}};}
+/* ---------- muat ---------- */
+const loader=new THREE.TextureLoader();let loaded=0;
+const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fonts.load('64px "Black Ops One"'),document.fonts.load('800 24px Rubik')]).catch(()=>{}):Promise.resolve();
+function onLoaded(){loaded++;$('loadTxt').textContent='Memuat gambar… '+Math.round(loaded/IMGS.length*100)+'%';if(loaded===IMGS.length)fontsReady.then(()=>{$('scLoad').classList.remove('on');setSquad(1);setState('menu');});}
+for(const nm of IMGS)loader.load('img/'+nm+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;TEX[nm]=t;onLoaded();},undefined,()=>{const c=document.createElement('canvas');c.width=c.height=4;TEX[nm]=new THREE.CanvasTexture(c);onLoaded();});
+setState('load');
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

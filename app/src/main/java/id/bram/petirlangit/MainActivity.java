@@ -15,6 +15,7 @@ import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
   private WebView wv;
+  private static final String HOME = "file:///android_asset/launcher.html";
 
   @Override
   protected void onCreate(Bundle state) {
@@ -35,7 +36,7 @@ public class MainActivity extends Activity {
     wv.setWebViewClient(new WebViewClient());
     wv.addJavascriptInterface(new Bridge(), "AndroidApp");
     hideBars();
-    wv.loadUrl("file:///android_asset/index.html");
+    wv.loadUrl(HOME);
   }
 
   private void hideBars() {
@@ -67,8 +68,18 @@ public class MainActivity extends Activity {
   @Override
   public void onBackPressed() {
     wv.evaluateJavascript("window.__appBack ? window.__appBack() : 'exit'", v -> {
-      if (v == null || v.contains("exit")) finish();
+      if (v == null || v.contains("exit")) goHomeOrFinish();
     });
+  }
+
+  private void goHomeOrFinish() {
+    String u = wv.getUrl();
+    if (u != null && !u.startsWith(HOME)) {
+      setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+      wv.loadUrl(HOME);
+    } else {
+      finish();
+    }
   }
 
   class Bridge {
@@ -81,7 +92,7 @@ public class MainActivity extends Activity {
 
     @JavascriptInterface
     public void exit() {
-      runOnUiThread(MainActivity.this::finish);
+      runOnUiThread(MainActivity.this::goHomeOrFinish);
     }
   }
 }

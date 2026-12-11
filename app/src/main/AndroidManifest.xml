@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.VIBRATE" />
   <application
-      android:label="Petir Langit"
+      android:label="Petir &amp; Zombie"
       android:icon="@mipmap/ic_launcher"
       android:hardwareAccelerated="true"
       android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
