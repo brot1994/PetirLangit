@@ -12,11 +12,14 @@ html,body{height:100%;background:#0d1117;color:#fff;font:16px/1.4 Rubik,system-u
 body{display:flex;flex-direction:column;gap:16px;padding:max(20px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
 h1{font-family:'Black Ops One',Impact,sans-serif;font-weight:400;font-size:30px;letter-spacing:1px}
 .sub{color:#9aa6b2;font-size:14px;margin-top:-10px}
-.games{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:14px;min-height:0}
-@media (orientation:landscape){.games{grid-template-rows:none;grid-template-columns:1fr 1fr}}
-a.g{position:relative;display:block;border-radius:20px;overflow:hidden;text-decoration:none;color:#fff;min-height:180px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.games{flex:1;display:grid;grid-template-rows:1fr 1fr 1fr;gap:14px;min-height:0}
+@media (orientation:landscape){.games{grid-template-rows:none;grid-template-columns:1fr 1fr 1fr}}
+a.g{position:relative;display:block;border-radius:20px;overflow:hidden;text-decoration:none;color:#fff;min-height:150px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 a.g:active{transform:scale(.98)}
 .pl{background:linear-gradient(160deg,#4fa3e0,#1b4f86 60%,#0e2a4a)}
+.rj{background:linear-gradient(180deg,#3d8fe0 0%,#8fcaf5 45%,#4f9e33 46%,#3f8a2c 62%,#5c5c62 63%,#3a3a3f 100%)}
+.rj .p{height:72%;left:40%;bottom:2%;filter:drop-shadow(0 8px 6px rgba(0,0,0,.5))}.rj .r1{height:46%;right:8%;bottom:20%}.rj .r2{height:36%;right:28%;bottom:30%}
+.rj .lab{top:16px;bottom:auto}.rj .lab b span{color:#ffcf1a;font-size:inherit;text-shadow:inherit}
 .sz{background:linear-gradient(160deg,#5a2222,#2a1414 60%,#140b0b)}
 .g img{position:absolute;pointer-events:none}
 .pl .jet{height:78%;right:6%;top:8%;transform:rotate(18deg);filter:drop-shadow(0 18px 14px rgba(0,0,0,.45))}
@@ -35,6 +38,7 @@ button{min-height:48px;border-radius:14px;border:2px solid #30363d;background:#1
 <div class="games">
   <a class="g pl" href="index.html"><img class="jet" src="launcher/jet.webp" alt=""><div class="lab"><b>PETIR LANGIT</b><span>Pesawat tempur tembak-tembakan</span></div></a>
   <a class="g sz" href="zombie/index.html"><img class="s" src="launcher/tentara1.webp" alt=""><img class="z1" src="launcher/zombie1.webp" alt=""><img class="z2" src="launcher/zmerah3.webp" alt=""><div class="lab"><b>SERBUAN <span>ZOMBIE</span></b><span>Pasukan melawan gerombolan zombie</span></div></a>
+  <a class="g rj" href="rusuh/index.html"><img class="r2" src="launcher/rusuh_r2.webp" alt=""><img class="r1" src="launcher/rusuh_r.webp" alt=""><img class="p" src="launcher/rusuh_p.webp" alt=""><div class="lab"><b>RUSUH <span>JALANAN</span></b><span>Balap motor sambil adu pukul</span></div></a>
 </div>
 <button id="exit">Keluar</button>
 <script>
