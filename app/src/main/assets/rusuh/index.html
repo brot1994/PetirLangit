@@ -47,6 +47,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-u
 canvas{display:block;width:100%;aspect-ratio:5/3;touch-action:none}
 .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px;background:rgba(10,10,14,.72)}
 .ov{overflow-y:auto;justify-content:safe center}.ov[hidden]{display:none}
+.snd{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;background:#1d1e23;border-radius:12px;padding:6px 12px;font-size:14px}
+.snd button{font:600 14px Rubik,sans-serif;color:#fff;background:#34353b;border:0;border-radius:9px;min-height:40px;padding:0 14px;cursor:pointer}
+.snd label{display:flex;align-items:center;gap:6px;color:#ddd}.snd input{width:110px;accent-color:#ffcf1a;height:28px}
 .tabs{display:flex;gap:6px;background:#1d1e23;padding:4px;border-radius:12px}
 .tabs button{font:600 15px Rubik,sans-serif;color:#ccc;background:none;border:0;border-radius:9px;min-height:40px;padding:0 16px;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--red);color:#fff}
@@ -73,6 +76,7 @@ canvas{display:block;width:100%;aspect-ratio:5/3;touch-action:none}
 <canvas id="cv" width="800" height="480"></canvas>
 <div class="ov" id="menu">
 <h2>Rusuh Jalanan</h2>
+<div class="snd"><button class="sndT">Suara: ON</button><label>Volume <input type="range" class="volM" min="0" max="100" step="5"></label><label>Mesin <input type="range" class="volE" min="0" max="100" step="5"></label></div>
 <div class="tabs"><button id="tK" aria-pressed="true">Karier</button><button id="tB" aria-pressed="false">Balap bebas</button></div>
 <div class="pn" id="pK">
 <p id="kInfo"></p>
@@ -99,6 +103,7 @@ canvas{display:block;width:100%;aspect-ratio:5/3;touch-action:none}
 </div>
 <div class="ov" id="pause" hidden>
 <h2>Jeda</h2>
+<div class="snd"><button class="sndT">Suara: ON</button><label>Volume <input type="range" class="volM" min="0" max="100" step="5"></label><label>Mesin <input type="range" class="volE" min="0" max="100" step="5"></label></div>
 <div class="row2"><button class="go" id="resBtn">Lanjut</button><button class="go alt" id="quitBtn">Keluar ke menu</button></div>
 </div>
 
@@ -231,9 +236,9 @@ function drawBG(){ctx.fillStyle='#2f7fd6';ctx.fillRect(0,0,W,H);const im=IMG[ST.
  const t=mod(bgOff*.35,2),f=t<1?t:2-t;ctx.drawImage(im,-f*(im.width-W),-112)}
 
 /* ---------- suara (disintesis, tanpa file) ---------- */
-let AC=null,MG=null,ENG=null,SIR=null,NB=null,muted=false;
-try{muted=localStorage.getItem('rusuh_mute')==='1'}catch(_){}
-function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=muted?0:1;MG.connect(AC.destination);
+let AC=null,MG=null,ENG=null,SIR=null,NB=null,muted=false,vol=.8,volE=.7;
+try{muted=localStorage.getItem('rusuh_mute')==='1';const v=localStorage.getItem('rusuh_vol'),e=localStorage.getItem('rusuh_vole');if(v!==null)vol=+v;if(e!==null)volE=+e}catch(_){}
+function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=muted?0:vol;MG.connect(AC.destination);
  const o=AC.createOscillator(),o2=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain();o.type='sawtooth';o2.type='square';f.type='lowpass';f.frequency.value=700;g.gain.value=0;o.connect(f);o2.connect(f);f.connect(g);g.connect(MG);o.start();o2.start();ENG={o,o2,f,g};
  const so=AC.createOscillator(),sg=AC.createGain();so.type='triangle';sg.gain.value=0;so.connect(sg);sg.connect(MG);so.start();SIR={o:so,g:sg};
  NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}catch(_){AC=null}}
@@ -244,10 +249,13 @@ const sfx={hit(){tone(160,45,.18,.5);noise(.09,.35,'highpass',1800)},hurt(){tone
 function audioTick(){if(!AC)return;const t=AC.currentTime,run=state==='race'&&!paused,sp=speed/MAXS;
  const gi=Math.min(4,Math.floor(sp*4.2)),rpm=(sp*4.2-gi)*.75+.25,f=45+gi*10+rpm*95;
  ENG.o.frequency.setTargetAtTime(f,t,.05);ENG.o2.frequency.setTargetAtTime(f/2,t,.05);ENG.f.frequency.setTargetAtTime(400+sp*1400,t,.1);
- ENG.g.gain.setTargetAtTime(run&&crash<=0&&count<=0?.05+.05*sp:run&&count>0?.04:0,t,.08);
+ ENG.g.gain.setTargetAtTime((run&&crash<=0&&count<=0?.05+.05*sp:run&&count>0?.04:0)*volE*1.4,t,.08);
  let sv=0;if(run&&police){const d=Math.abs(police.dist-pDist);if(d<SEG*45)sv=.05*(1-d/(SEG*45))}
  SIR.o.frequency.setValueAtTime(Math.floor(time*2.5)%2?900:650,t);SIR.g.gain.setTargetAtTime(sv,t,.1)}
-function setMute(v){muted=v;try{localStorage.setItem('rusuh_mute',v?'1':'0')}catch(_){}if(MG)MG.gain.value=v?0:1;document.getElementById('sndBtn').textContent='Suara: '+(v?'OFF':'ON')}
+function sndUI(){const t='Suara: '+(muted?'OFF':'ON');document.getElementById('sndBtn').textContent=t;
+ document.querySelectorAll('.sndT').forEach(b=>b.textContent=t);document.querySelectorAll('.volM').forEach(r=>r.value=Math.round(vol*100));document.querySelectorAll('.volE').forEach(r=>r.value=Math.round(volE*100))}
+function applyVol(){if(MG)MG.gain.value=muted?0:vol;try{localStorage.setItem('rusuh_mute',muted?'1':'0');localStorage.setItem('rusuh_vol',vol);localStorage.setItem('rusuh_vole',volE)}catch(_){}sndUI()}
+function setMute(v){muted=v;applyVol()}
 
 /* ---------- karier ---------- */
 const BIKES=[{n:'Sport 150',p:0,spd:1,acc:1,d:'Motor bawaan'},{n:'Sport 250',p:1500000,spd:1.06,acc:1.12,d:'Sedikit lebih kencang'},{n:'Sport 600',p:4000000,spd:1.13,acc:1.28,d:'Tarikan galak'},{n:'Superbike 1000',p:9000000,spd:1.22,acc:1.45,d:'Paling kencang'}];
@@ -401,7 +409,11 @@ $('bikes').addEventListener('click',e=>{const b=e.target.closest('button[data-i]
 $('kShop').addEventListener('click',()=>{menu.hidden=true;shop.hidden=false;drawShop()});$('sBack').addEventListener('click',()=>{shop.hidden=true;menu.hidden=false;drawStg()});
 let rs=0;$('kReset').addEventListener('click',()=>{const kr=$('kReset');if(!rs){rs=1;kr.textContent='Yakin? Ketuk sekali lagi untuk mengulang';setTimeout(()=>{rs=0;kr.textContent='Ulang karier dari awal'},4000);return}
  rs=0;CAR={money:0,lvl:0,bike:0,own:[0]};saveCar();kr.textContent='Ulang karier dari awal';ST=STAGES[0];reset();drawStg()});
-$('sndBtn').addEventListener('click',()=>{audioInit();setMute(!muted)});setMute(muted);
+$('sndBtn').addEventListener('click',()=>{audioInit();setMute(!muted)});
+document.querySelectorAll('.sndT').forEach(b=>b.addEventListener('click',()=>{audioInit();setMute(!muted)}));
+document.querySelectorAll('.volM').forEach(r=>r.addEventListener('input',()=>{audioInit();vol=r.value/100;if(vol>0&&muted)muted=false;applyVol();if(AC)sfx.beep(660)}));
+document.querySelectorAll('.volE').forEach(r=>r.addEventListener('input',()=>{audioInit();volE=r.value/100;applyVol()}));
+sndUI();
 const sb=$('startBtn'),kg=$('kGo');for(const b of[sb,kg]){b.disabled=true;b.dataset.t=b.textContent;b.textContent='Memuat gambar…'}
 loadAll.then(()=>{for(const b of[sb,kg]){b.disabled=false;b.textContent=b.dataset.t}});sb.addEventListener('click',start);kg.addEventListener('click',start);$('againBtn').addEventListener('click',start);
 const doPause=()=>{if(state==='race'&&!paused){paused=true;pauseEl.hidden=false}if(AC)AC.suspend()};
