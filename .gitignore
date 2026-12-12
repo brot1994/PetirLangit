@@ -1,3 +1,7 @@
 .gradle/
 build/
 local.properties
+pc/bin/
+pc/obj/
+pc/out/
+pc/dist/

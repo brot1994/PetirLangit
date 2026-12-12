@@ -19,6 +19,9 @@ html.app canvas{flex:1;min-height:0;width:100%;height:auto;object-fit:contain;as
 html.app .pad{position:absolute;inset:auto 0 0 0;padding:10px 14px max(10px,env(safe-area-inset-bottom));pointer-events:none}
 html.app .pad button{pointer-events:auto;opacity:.8}
 html.app body:not(.racing) .pad{display:none}
+html.pc .pad{display:none!important}
+html.pc .hint{display:block;position:fixed;left:0;right:0;bottom:8px;text-align:center;margin:0;pointer-events:none;color:#ddd;text-shadow:0 1px 3px #000;font-size:14px}
+html.pc body.racing .hint{display:none}
 /* VOICE: arcade 90-an, panas, kasar, kebut-kebutan
    IDEA: kabinet arcade dingdong — layar game di dalam rumah mesin aspal
    PICTURE: layar balap pseudo-3D itu sendiri, besar di atas
@@ -125,7 +128,7 @@ canvas{display:block;width:100%;aspect-ratio:5/3;touch-action:none}
 <div class="g"><button class="auto" id="sndBtn">Suara: ON</button><button class="auto" id="autoBtn">Gas otomatis: ON</button><button class="tk" data-k="kick">Tendang</button><button class="pk" data-k="punch">Pukul</button><button class="rem" data-k="brake">Rem</button><button class="gas" data-k="gas">Gas</button></div>
 </div>
 </div>
-<p class="hint">Keyboard: <b>←/→</b> belok · <b>↑</b> gas · <b>↓</b> rem · <b>Z</b> pukul · <b>X</b> tendang. Di HP lebih enak posisi <b>landscape</b>.</p>
+<p class="hint">Keyboard: <b>←/→</b> belok · <b>↑</b> gas · <b>↓</b> rem · <b>Z</b> pukul · <b>X</b> tendang. <b>F11</b> layar penuh · <b>Esc</b> jeda/kembali.</p>
 </main>
 
 <script>

@@ -1,0 +1,50 @@
+name: Build PC installer
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'pc/**'
+      - 'app/src/main/assets/**'
+      - '.github/workflows/pc.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exe
+        run: dotnet build pc/PetirLangit.csproj -c Release -o pc/out
+      - name: Copy game files
+        shell: bash
+        run: |
+          rm -f pc/out/*.pdb
+          mkdir -p pc/out/assets
+          cp -r app/src/main/assets/. pc/out/assets/
+          ls pc/out
+      - name: Download WebView2 bootstrapper
+        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile pc/MicrosoftEdgeWebview2Setup.exe
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\iscc.exe" pc\installer.iss'
+      - name: Zip installer
+        run: Compress-Archive -Path pc/dist/PetirLangit-Setup.exe -DestinationPath pc/dist/PetirLangit-Setup.zip
+      - name: Publish to pc branch
+        shell: bash
+        run: |
+          mkdir -p /tmp/out && cp pc/dist/PetirLangit-Setup.zip /tmp/out/
+          git config user.name "pc-bot"; git config user.email "pc-bot@users.noreply.github.com"
+          git checkout --orphan pc
+          git rm -rf . > /dev/null
+          git clean -fdx > /dev/null
+          cp /tmp/out/PetirLangit-Setup.zip .
+          echo "Build ${GITHUB_SHA}" > BUILD.txt
+          git add PetirLangit-Setup.zip BUILD.txt
+          git commit -m "PC ${GITHUB_SHA::7}"
+          git push -f origin pc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PetirLangit-Setup
+          path: pc/dist/PetirLangit-Setup.zip
