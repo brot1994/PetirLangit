@@ -42,7 +42,7 @@ addEventListener('keydown',function(e){
   if(e.key==='F11'){e.preventDefault();window.chrome.webview.postMessage('full');return;}
   if(e.key==='Escape'){
     var p=location.pathname;
-    if(p.endsWith('/launcher.html')||p.endsWith('/index.html')&&p.split('/').length<=2)return;
+    if(p.endsWith('/launcher.html')||p.endsWith('/index.html')&&p.split('/').length<=2||p.indexOf('/lahap/')>=0)return;
     var r=window.__appBack?window.__appBack():'exit';
     if(r==='exit')window.chrome.webview.postMessage('exit');
   }
@@ -51,7 +51,7 @@ addEventListener('keydown',function(e){
 
         public MainForm()
         {
-            Text = "Petir Langit · Serbuan Zombie · Rusuh Jalanan";
+            Text = "Petir Langit · Serbuan Zombie · Rusuh Jalanan · Lahap Laut";
             BackColor = Color.Black;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             StartPosition = FormStartPosition.CenterScreen;

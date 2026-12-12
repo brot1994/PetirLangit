@@ -1,6 +1,6 @@
 ; Installer Windows untuk Petir Langit (Petir Langit + Serbuan Zombie + Rusuh Jalanan)
 #define MyAppName "Petir Langit"
-#define MyAppVersion "3.0"
+#define MyAppVersion "4.0"
 #define MyAppExe "PetirLangit.exe"
 
 [Setup]
