@@ -8,6 +8,8 @@ Folder ini tidak ikut masuk ke APK. Yang dipakai APK adalah `app/src/main/assets
 - `game/img/*.webp`: sprite (zombie, bos, tong, super soldier, dll; gambar Dreamina yang sudah dipotong latarnya).
 - `game/model/tentara.glb`: tentara 3D dari Meshy (10.000 segitiga, rig Mixamo, animasi Running, Walking, Run_and_Shoot). Teksturnya sudah diperkecil ke 1024 JPEG. Lisensi: Meshy Pro.
 - `game/model/bos4.glb`: Bos 2 (Si Ikat Merah) 3D dari Meshy, 3.000 segitiga, animasi Limping_Walk_1. Pipanya dibuat di kode (`mkPipe`).
+- `game/model/bos1.glb`: Bos 1 (Si Pipa Karat) 3D dari Meshy, animasi Walking; pipa di tangan kiri dibuat di kode.
+- `tools/model3d/strip_anim.py`: membuang animasi yang tidak dipakai (`python3 strip_anim.py masuk.glb keluar.glb Walking,Running`).
 - `tools/make_offline.py`: membuat versi APK (font lokal, three.min.js lokal, semua gambar dan GLB disematkan sebagai data URI, karena WebView file:// menolak tekstur WebGL dari file).
 - `tools/model3d/opt.py`: meringankan GLB dari Meshy (`python3 opt.py masuk.glb keluar.glb 1024`).
 - `tools/gltf-addon/`: cara membuat ulang bundel GLTFLoader untuk global `THREE` (esbuild).
