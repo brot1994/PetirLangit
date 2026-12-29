@@ -328,7 +328,25 @@ function make3D(shadowW){const root=THREE.SkeletonUtils.clone(SOLDIER.root);root
  return {mesh:root,shadow:sh,w:.9,is3d:true,mixer,rh,lh,rifle,muzzle:new THREE.Vector3()};}
 function pose3D(m,dt){m.mixer.update(dt);m.mesh.updateMatrixWorld(true);if(!m.rh||!m.lh)return;m.rh.getWorldPosition(_va);m.lh.getWorldPosition(_vb);
  m.rifle.position.copy(_va);m.rifle.lookAt(_vb);m.rifle.updateMatrixWorld();m.muzzle.set(0,.025,.8).applyMatrix4(m.rifle.matrixWorld);}
-function killSprite(s){if(s.is3d){scene.remove(s.mesh);scene.remove(s.rifle);s.mixer.stopAllAction();if(s.shadow)scene.remove(s.shadow);return;}scene.remove(s.mesh);s.mesh.material.dispose();if(s.shadow)scene.remove(s.shadow);}
+// ---- musuh 3D (model Meshy) ----
+const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15}};
+const PIPE_MAT=new THREE.MeshLambertMaterial({color:0x7a4a2a});const WHITE=new THREE.Color(1,1,1);
+function stripRoot(clip){for(const tr of clip.tracks)if(/Hips\.position$/.test(tr.name)){const v=tr.values,x0=v[0],z0=v[2];for(let i=0;i<v.length;i+=3){v[i]=x0;v[i+2]=z0;}}}
+function prepEnemy(n,g){const cfg=ZMODEL[n];const clip=g.animations.find(a=>a.name===cfg.clip)||g.animations.find(a=>/Walk/.test(a.name))||g.animations[0];stripRoot(clip);
+ let map=null,hgt=1.9;g.scene.traverse(o=>{if(o.isMesh){if(o.material.map)map=o.material.map;o.geometry.computeBoundingBox();hgt=o.geometry.boundingBox.max.y;o.frustumCulled=false;}});
+ cfg.root=g.scene;cfg.clipObj=clip;cfg.map=map;cfg.hgt=hgt;cfg.ok=true;}
+function mkPipe(){const g=mergeGeos([new THREE.CylinderGeometry(.06,.06,1,8).rotateX(Math.PI/2).translate(0,0,.5),new THREE.CylinderGeometry(.085,.085,.12,8).rotateX(Math.PI/2).translate(0,0,.97),new THREE.CylinderGeometry(.085,.085,.1,8).rotateX(Math.PI/2).translate(0,0,.55)]);return new THREE.Mesh(g,PIPE_MAT);}
+function makeEnemy3D(n,h,shadowW){const cfg=ZMODEL[n];const root=THREE.SkeletonUtils.clone(cfg.root);const k=h/cfg.hgt;root.scale.setScalar(k);scene.add(root);
+ const mat=new THREE.MeshLambertMaterial({map:cfg.map});root.traverse(o=>{if(o.isMesh)o.material=mat;});root.material=mat;
+ let rh=null,rf=null;root.traverse(o=>{if(o.isBone){if(/RightHand$/.test(o.name))rh=o;else if(/RightForeArm$/.test(o.name))rf=o;}});
+ const mixer=new THREE.AnimationMixer(root);const act=mixer.clipAction(cfg.clipObj);act.play();act.time=Math.random()*cfg.clipObj.duration;act.timeScale=cfg.ts||1;
+ let prop=null;if(cfg.prop==='pipa'){prop=mkPipe();prop.scale.setScalar(k*1.05);scene.add(prop);}
+ let sh=null;if(shadowW){sh=new THREE.Mesh(shadowGeo,shadowMat);sh.scale.set(shadowW,1,shadowW*.45);sh.position.y=.03;sh.renderOrder=-1;scene.add(sh);}
+ return {mesh:root,shadow:sh,w:shadowW,is3d:true,enemy3d:true,mixer,rh,rf,rifle:prop,mat};}
+const _vc=new THREE.Vector3();
+function poseEnemy(z,dt){z.mixer.update(dt);if(!z.rifle||!z.rh||!z.rf)return;z.mesh.updateMatrixWorld(true);z.rf.getWorldPosition(_va);z.rh.getWorldPosition(_vb);
+ _vc.subVectors(_vb,_va).normalize();z.rifle.position.copy(_vb).addScaledVector(_vc,-.12*z.mesh.scale.x);_va.copy(_vb).addScaledVector(_vc,5);z.rifle.lookAt(_va);}
+function killSprite(s){if(s.enemy3d){scene.remove(s.mesh);if(s.rifle)scene.remove(s.rifle);s.mixer.stopAllAction();s.mat.dispose();if(s.shadow)scene.remove(s.shadow);return;}if(s.is3d){scene.remove(s.mesh);scene.remove(s.rifle);s.mixer.stopAllAction();if(s.shadow)scene.remove(s.shadow);return;}scene.remove(s.mesh);s.mesh.material.dispose();if(s.shadow)scene.remove(s.shadow);}
 
 /* ---------- label kanvas ---------- */
 function makeLabel(w,h,pw,ph){const c=document.createElement('canvas');c.width=pw;c.height=ph;const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));scene.add(mesh);return {c,g:c.getContext('2d'),tex,mesh};}
@@ -400,7 +418,7 @@ function removeMember(idx){const m=squad[idx];particles(m.x,1,m.z,10,0xc3161c,3)
 function setSquad(n){n=clamp(Math.round(n),1,MAXS);while(squad.length<n)addMember();while(squad.length>n)removeMember(squad.length-1);}
 function place(e,y=0){e.mesh.position.set(e.x,y,e.z);if(e.shadow)e.shadow.position.set(e.x,.03,e.z);}
 
-function spawnZombie(type,x,z){const t=ZT[type];const small=type==='normal'||type==='runner';const hm=small?(level<=3?1:1+.25*(level-3)):1+.2*(level-1);const nm=pick(t.imgs);const s=makeSprite(nm,t.h,t.r*2.2);
+function spawnZombie(type,x,z){const t=ZT[type];const small=type==='normal'||type==='runner';const hm=small?(level<=3?1:1+.25*(level-3)):1+.2*(level-1);const nm=pick(t.imgs);const s=(ZMODEL[nm]&&ZMODEL[nm].ok)?makeEnemy3D(nm,t.h,t.r*2.2):makeSprite(nm,t.h,t.r*2.2);
  const zz={...s,type,t,x,z,spd:t.speed*D().speed,hp:t.hp*D().hp*(t.boss?1+.45*(level-1):hm),ph:Math.random()*6,flash:0,dead:false,dt:0,vy:0,vx:0,spin:0,atkT:0};
  zz.max=zz.hp;place(zz);zombies.push(zz);return zz;}
 function horde(){const n=Math.min(26,Math.round((4+level*1.4+Math.random()*3)*D().count));let tanks=0;
@@ -553,11 +571,11 @@ function update(dt){time+=dt;
  for(let i=zombies.length-1;i>=0;i--){const zz=zombies[i];
   if(zz.dead){zz.dt+=dt;if(zz.vy||zz.vx){zz.vy-=20*dt;zz.mesh.position.y=Math.max(0,zz.mesh.position.y+zz.vy*dt);zz.x+=zz.vx*dt;zz.mesh.position.x=zz.x;zz.mesh.rotation.z+=zz.spin*dt;}
    else{zz.mesh.rotation.x=-Math.min(1.45,zz.dt*5);}zz.mesh.material.opacity=Math.max(0,1-Math.max(0,zz.dt-.35)*2.2);if(zz.shadow)zz.shadow.visible=false;
-   if(zz.dt>.85){killSprite(zz);zombies.splice(i,1);}continue;}
+   if(zz.enemy3d&&zz.rifle){zz.rifle.visible=zz.dt<.3;}if(zz.dt>.85){killSprite(zz);zombies.splice(i,1);}continue;}
   const sp=zz.spd;zz.z+=(scroll+sp)*dt;zz.ph+=dt*(1.5+sp*1.6);
   if(zz.type==='normal'||zz.type==='exploder')zz.x+=clamp(px-zz.x,-1,1)*.18*dt;
-  place(zz,Math.abs(Math.sin(zz.ph))*(zz.t.heavy?.12:.07));zz.mesh.rotation.z=Math.sin(zz.ph)*(zz.type==='runner'?.09:.06);
-  if(zz.flash>0){zz.flash-=dt;zz.mesh.material.color.setRGB(2.2,.7,.7);}else zz.mesh.material.color.copy(spriteTint);
+  if(zz.enemy3d){place(zz);poseEnemy(zz,dt*(.6+zz.spd*.5));}else{place(zz,Math.abs(Math.sin(zz.ph))*(zz.t.heavy?.12:.07));zz.mesh.rotation.z=Math.sin(zz.ph)*(zz.type==='runner'?.09:.06);}
+  if(zz.flash>0){zz.flash-=dt;zz.mesh.material.color.setRGB(2.2,.7,.7);}else zz.mesh.material.color.copy(zz.enemy3d?WHITE:spriteTint);
   if(zz.t.heavy)zz.x+=clamp(px-zz.x,-1,1)*(zz.t.boss?1.3:.5)*dt;
   if(zz.z>-1.6){const reach=zz.t.r+.28,dzR=.55+(zz.t.heavy?zz.t.r*.5:0);let tgt=-1;
    for(let k=0;k<squad.length;k++){const m=squad[k];if(Math.abs(m.x-zz.x)<reach&&Math.abs(m.z-zz.z)<dzR){tgt=k;break;}}
@@ -663,9 +681,11 @@ setTheme(themeOf(save.level));
 /* ---------- muat ---------- */
 const loader=new THREE.TextureLoader();let loaded=0;
 const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fonts.load('64px "Black Ops One"'),document.fonts.load('800 24px Rubik')]).catch(()=>{}):Promise.resolve();
-function onLoaded(){loaded++;$('loadTxt').textContent='Memuat gambar… '+Math.round(loaded/(IMGS.length+1)*100)+'%';if(loaded===IMGS.length+1)fontsReady.then(()=>{$('scLoad').classList.remove('on');setSquad(1);setState('menu');});}
+function onLoaded(){loaded++;$('loadTxt').textContent='Memuat gambar… '+Math.round(loaded/(IMGS.length+1+Object.keys(ZMODEL).length)*100)+'%';if(loaded===IMGS.length+1+Object.keys(ZMODEL).length)fontsReady.then(()=>{$('scLoad').classList.remove('on');setSquad(1);setState('menu');});}
 for(const nm of IMGS)loader.load('img/'+nm+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;TEX[nm]=t;onLoaded();},undefined,()=>{const c=document.createElement('canvas');c.width=c.height=4;TEX[nm]=new THREE.CanvasTexture(c);onLoaded();});
-new THREE.GLTFLoader().load(window.GLBDATA||'model/tentara.glb',g=>{try{prepSoldier(g);}catch(e){console.warn(e);}onLoaded();},undefined,e=>{console.warn('glb',e);onLoaded();});
+const MODELURL=n=>(window.MODELDATA&&window.MODELDATA[n])||(n==='tentara'&&window.GLBDATA)||('model/'+n+'.glb');
+new THREE.GLTFLoader().load(MODELURL('tentara'),g=>{try{prepSoldier(g);}catch(e){console.warn(e);}onLoaded();},undefined,e=>{console.warn('glb',e);onLoaded();});
+for(const n in ZMODEL)new THREE.GLTFLoader().load(MODELURL(n),g=>{try{prepEnemy(n,g);}catch(e){console.warn(e);}onLoaded();},undefined,e=>{console.warn('glb',n,e);onLoaded();});
 setState('load');
 requestAnimationFrame(loop);
 }

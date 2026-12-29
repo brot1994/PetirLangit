@@ -35,8 +35,12 @@ if app:
     assert a in s
     s=s.replace(a,"loader.load(window.IMGDATA[nm],")
     s=s.replace('<script src="three.min.js"></script>','<script src="three.min.js"></script>\n<script>window.IMGDATA='+json.dumps(imgs)+';</script>',1)
-    glb=os.path.join(os.path.dirname(src),'model','tentara.glb')
-    if os.path.exists(glb):
-        s=s.replace('<script src="three.min.js"></script>','<script src="three.min.js"></script>\n<script>window.GLBDATA="data:model/gltf-binary;base64,'+base64.b64encode(open(glb,'rb').read()).decode()+'";</script>',1)
+    md=os.path.join(os.path.dirname(src),'model')
+    if os.path.isdir(md):
+        ents=[]
+        for f in sorted(os.listdir(md)):
+            if f.endswith('.glb'):
+                ents.append('"'+f[:-4]+'":"data:model/gltf-binary;base64,'+base64.b64encode(open(os.path.join(md,f),'rb').read()).decode()+'"')
+        s=s.replace('<script src="three.min.js"></script>','<script src="three.min.js"></script>\n<script>window.MODELDATA={'+','.join(ents)+'};</script>',1)
     open(dst,'w').write(s)
     print('inlined',len(imgs),'images; size',len(s))
