@@ -228,6 +228,7 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.
 addEventListener('resize',resize);resize();
 const hemi=new THREE.HemisphereLight(0xdfe6ee,0x4a4840,1.15);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe4c4,1.1);sun.position.set(6,12,5);scene.add(sun);
+const rim=new THREE.DirectionalLight(0xbfd4ff,.9);rim.position.set(-9,7,-10);scene.add(rim);
 
 function canvasTex(w,h,draw,rx,ry){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(rx){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);}t.anisotropy=4;return t;}
 // jalan
@@ -338,18 +339,18 @@ const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15},bos1:{clip:'Walki
 const PIPE_MAT=new THREE.MeshLambertMaterial({color:0x7a4a2a});const WHITE=new THREE.Color(1,1,1);
 function stripRoot(clip){for(const tr of clip.tracks)if(/Hips\.position$/.test(tr.name)){const v=tr.values,x0=v[0],z0=v[2];for(let i=0;i<v.length;i+=3){v[i]=x0;v[i+2]=z0;}}}
 function prepEnemy(n,g){const cfg=ZMODEL[n];const clip=g.animations.find(a=>a.name===cfg.clip)||g.animations.find(a=>/Walk/.test(a.name))||g.animations[0];stripRoot(clip);
- let map=null,hgt=1.9;g.scene.traverse(o=>{if(o.isMesh){if(o.material.map)map=o.material.map;o.geometry.computeBoundingBox();hgt=o.geometry.boundingBox.max.y;o.frustumCulled=false;}});
- cfg.root=g.scene;cfg.clipObj=clip;cfg.map=map;cfg.hgt=hgt;cfg.ok=true;}
+ let map=null,nmap=null,hgt=1.9;g.scene.traverse(o=>{if(o.isMesh){if(o.material.map)map=o.material.map;if(o.material.normalMap)nmap=o.material.normalMap;o.geometry.computeBoundingBox();hgt=o.geometry.boundingBox.max.y;o.frustumCulled=false;}});
+ cfg.root=g.scene;cfg.clipObj=clip;cfg.map=map;cfg.nmap=nmap;cfg.hgt=hgt;cfg.ok=true;}
 function mkPipe(){const g=mergeGeos([new THREE.CylinderGeometry(.06,.06,1,8).rotateX(Math.PI/2).translate(0,0,.5),new THREE.CylinderGeometry(.085,.085,.12,8).rotateX(Math.PI/2).translate(0,0,.97),new THREE.CylinderGeometry(.085,.085,.1,8).rotateX(Math.PI/2).translate(0,0,.55)]);return new THREE.Mesh(g,PIPE_MAT);}
 function makeEnemy3D(n,h,shadowW){const cfg=ZMODEL[n];const root=THREE.SkeletonUtils.clone(cfg.root);const k=h/cfg.hgt;root.scale.setScalar(k);scene.add(root);
- const mat=new THREE.MeshLambertMaterial({map:cfg.map,emissive:0x2c2c2c,emissiveMap:cfg.map});root.traverse(o=>{if(o.isMesh)o.material=mat;});root.material=mat;
+ const mat=new THREE.MeshStandardMaterial({map:cfg.map,normalMap:cfg.nmap,normalScale:new THREE.Vector2(1.6,1.6),roughness:.78,metalness:0,emissive:0x1a1a1a,emissiveMap:cfg.map});root.traverse(o=>{if(o.isMesh)o.material=mat;});root.material=mat;
  const sd=cfg.hand||'Right';let rh=null,rf=null;root.traverse(o=>{if(o.isBone){if(o.name.endsWith(sd+'Hand'))rh=o;else if(o.name.endsWith(sd+'ForeArm'))rf=o;}});
  const mixer=new THREE.AnimationMixer(root);const act=mixer.clipAction(cfg.clipObj);act.play();act.time=Math.random()*cfg.clipObj.duration;act.timeScale=cfg.ts||1;
  let prop=null;if(cfg.prop==='pipa'){prop=mkPipe();prop.scale.setScalar(k*1.05);scene.add(prop);}
  let sh=null;if(shadowW){sh=new THREE.Mesh(shadowGeo,shadowMat);sh.scale.set(shadowW,1,shadowW*.45);sh.position.y=.03;sh.renderOrder=-1;scene.add(sh);}
  return {mesh:root,shadow:sh,w:shadowW,is3d:true,enemy3d:true,mixer,rh,rf,rifle:prop,mat};}
 const _vc=new THREE.Vector3();
-function poseEnemy(z,dt){z.mixer.update(dt);if(!z.rifle||!z.rh||!z.rf)return;z.mesh.updateMatrixWorld(true);z.rf.getWorldPosition(_va);z.rh.getWorldPosition(_vb);
+function poseEnemy(z,dt){const ty=Math.atan2(px-z.x,Math.max(2,-z.z));z.mesh.rotation.y+=(clamp(ty,-.6,.6)-z.mesh.rotation.y)*Math.min(1,dt*2.5);z.mixer.update(dt);if(!z.rifle||!z.rh||!z.rf)return;z.mesh.updateMatrixWorld(true);z.rf.getWorldPosition(_va);z.rh.getWorldPosition(_vb);
  _vc.subVectors(_vb,_va).normalize();z.rifle.position.copy(_vb).addScaledVector(_vc,-.12*z.mesh.scale.x);_va.copy(_vb).addScaledVector(_vc,5);z.rifle.lookAt(_va);}
 function killSprite(s){if(s.enemy3d){scene.remove(s.mesh);if(s.rifle)scene.remove(s.rifle);s.mixer.stopAllAction();s.mat.dispose();if(s.shadow)scene.remove(s.shadow);return;}if(s.is3d){scene.remove(s.mesh);scene.remove(s.rifle);s.mixer.stopAllAction();if(s.shadow)scene.remove(s.shadow);return;}scene.remove(s.mesh);s.mesh.material.dispose();if(s.shadow)scene.remove(s.shadow);}
 
@@ -423,7 +424,7 @@ function removeMember(idx){const m=squad[idx];particles(m.x,1,m.z,10,0xc3161c,3)
 function setSquad(n){n=clamp(Math.round(n),1,MAXS);while(squad.length<n)addMember();while(squad.length>n)removeMember(squad.length-1);}
 function place(e,y=0){e.mesh.position.set(e.x,y,e.z);if(e.shadow)e.shadow.position.set(e.x,.03,e.z);}
 
-function spawnZombie(type,x,z){const t=ZT[type];const small=type==='normal'||type==='runner';const hm=small?(level<=3?1:1+.25*(level-3)):1+.2*(level-1);const nm=pick(t.imgs);const s=(ZMODEL[nm]&&ZMODEL[nm].ok)?makeEnemy3D(nm,t.h,t.r*2.2):makeSprite(nm,t.h,t.r*2.2);
+function spawnZombie(type,x,z,forceNm){const t=ZT[type];const small=type==='normal'||type==='runner';const hm=small?(level<=3?1:1+.25*(level-3)):1+.2*(level-1);const nm=forceNm||pick(t.imgs);const s=(ZMODEL[nm]&&ZMODEL[nm].ok)?makeEnemy3D(nm,t.h,t.r*2.2):makeSprite(nm,t.h,t.r*2.2);
  const zz={...s,type,t,x,z,spd:t.speed*D().speed,hp:t.hp*D().hp*(t.boss?1+.45*(level-1):hm),ph:Math.random()*6,flash:0,dead:false,dt:0,vy:0,vx:0,spin:0,atkT:0};
  zz.max=zz.hp;place(zz);zombies.push(zz);return zz;}
 function horde(){const n=Math.min(26,Math.round((4+level*1.4+Math.random()*3)*D().count));let tanks=0;
@@ -547,8 +548,7 @@ function update(dt){time+=dt;
   else if(e.type==='gate')spawnGates();
   else if(e.type==='barrels'){if(Math.random()<.5)spawnBarrel(rand(-3.5,3.5),false);else{spawnBarrel(-2.4,false);spawnBarrel(2.4,false);}}
   else if(e.type==='drums'){spawnBarrel(rand(-3.8,-.8),true);if(Math.random()<.6)spawnBarrel(rand(.8,3.8),true);}}
- if(!bossSpawned&&dist>=levelLen){bossSpawned=true;scrollTarget=0;const fin=level%5===0;boss=spawnZombie(fin?'final':'boss',0,-58);
-  if(!fin){killSprite(boss);const nm=level%2?'bos1':'bos4';const s=makeSprite(nm,ZT.boss.h,ZT.boss.r*2.2);Object.assign(boss,s);place(boss);}
+ if(!bossSpawned&&dist>=levelLen){bossSpawned=true;scrollTarget=0;const fin=level%5===0;boss=spawnZombie(fin?'final':'boss',0,-58,fin?null:(level%2?'bos1':'bos4'));
   $('bossName').textContent=fin?'RAJA KADAL KRISTAL':(level%2?'SI PIPA KARAT':'SI IKAT MERAH');$('bossBar').style.display='block';toast('BOS MUNCUL!','#ff5a4a');clearProps();shake=.6;sfx('boom');}
  if(bossSpawned&&boss){minionT-=dt;if(minionT<=0){minionT=7;for(let i=0;i<3+Math.min(6,level);i++)spawnZombie(Math.random()<.2&&level>1?'runner':'normal',rand(-4.2,4.2),-62-rand(0,8));}}
  // pasukan
