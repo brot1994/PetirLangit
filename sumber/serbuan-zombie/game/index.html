@@ -47,6 +47,10 @@ button:disabled{opacity:.45;cursor:default}
 .stat small{display:block;font-size:11px;color:#b8c2cd;font-weight:700}
 .stat span{font-size:20px;font-weight:800}
 @media(max-width:700px){#botR{display:none}}
+@media(max-width:560px){#topL{top:10px;left:10px;max-width:42vw}#hLevel{font-size:19px!important;white-space:nowrap}#hArea{display:none}#topL .bar{width:38vw}#hProgTxt{font-size:11px!important}
+ #topR{top:8px;right:8px;gap:5px}#topR .pill{padding:5px 9px;font-size:13px!important}#topR .pill svg{width:15px;height:15px}#btnPause{width:38px!important;height:38px}
+ #bossBar{top:auto;bottom:auto;margin-top:0;top:96px;width:86vw}#bossName{font-size:16px!important}#badges{top:140px}
+ #botL{width:min(250px,62vw);padding:8px 10px;bottom:10px;left:10px}#botL .bar{height:8px;margin:4px 0 6px!important}.stat{padding:3px 8px}.stat span{font-size:16px}.stat small{font-size:10px}}
 @media(max-height:520px){#botR{display:none}#botL{width:230px;padding:8px 10px;bottom:10px;left:12px}#botL .bar{height:8px;margin:4px 0 6px!important}.stat{padding:3px 8px}.stat span{font-size:15px}.stat small{font-size:10px}
  #topL{top:10px;left:12px}#hLevel{font-size:20px!important}#topR{top:10px;right:12px}#topR .pill{padding:5px 11px;font-size:14px!important}#badges{top:56px}#toast{font-size:24px}}
 </style>
@@ -684,8 +688,12 @@ const fontsReady=(document.fonts&&document.fonts.load)?Promise.all([document.fon
 function onLoaded(){loaded++;$('loadTxt').textContent='Memuat gambar… '+Math.round(loaded/(IMGS.length+1+Object.keys(ZMODEL).length)*100)+'%';if(loaded===IMGS.length+1+Object.keys(ZMODEL).length)fontsReady.then(()=>{$('scLoad').classList.remove('on');setSquad(1);setState('menu');});}
 for(const nm of IMGS)loader.load('img/'+nm+'.webp',t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;TEX[nm]=t;onLoaded();},undefined,()=>{const c=document.createElement('canvas');c.width=c.height=4;TEX[nm]=new THREE.CanvasTexture(c);onLoaded();});
 const MODELURL=n=>(window.MODELDATA&&window.MODELDATA[n])||(n==='tentara'&&window.GLBDATA)||('model/'+n+'.glb');
-new THREE.GLTFLoader().load(MODELURL('tentara'),g=>{try{prepSoldier(g);}catch(e){console.warn(e);}onLoaded();},undefined,e=>{console.warn('glb',e);onLoaded();});
-for(const n in ZMODEL)new THREE.GLTFLoader().load(MODELURL(n),g=>{try{prepEnemy(n,g);}catch(e){console.warn(e);}onLoaded();},undefined,e=>{console.warn('glb',n,e);onLoaded();});
+// data: URL besar (>2 MB) ditolak Chrome Android, jadi base64 diurai sendiri lalu di-parse
+function loadModel(n,ok){const done=g=>{try{ok(g);}catch(e){console.warn(e);}onLoaded();},fail=e=>{console.warn('glb',n,e);onLoaded();};
+ const u=MODELURL(n);if(u.startsWith('data:')){try{const b=atob(u.slice(u.indexOf(',')+1));const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);new THREE.GLTFLoader().parse(a.buffer,'',done,fail);}catch(e){fail(e);}}
+ else new THREE.GLTFLoader().load(u,done,undefined,fail);}
+loadModel('tentara',prepSoldier);
+for(const n in ZMODEL)loadModel(n,g=>prepEnemy(n,g));
 setState('load');
 requestAnimationFrame(loop);
 }
