@@ -156,6 +156,7 @@ button:disabled{opacity:.45;cursor:default}
 <div class="screen" id="scPause"><div class="card" style="width:min(420px,100%);text-align:center">
   <h2 class="title" style="font-size:40px;margin:0 0 18px">JEDA</h2>
   <div style="display:flex;flex-direction:column;gap:10px"><button class="primary" id="btnResume">Lanjut main</button><button id="btnSnd">Pengaturan suara</button><button id="btnQuit">Kembali ke menu</button></div>
+  <p id="mdlInfo" style="font-size:12px;color:#8a96a3;margin:14px 0 0"></p>
 </div></div>
 
 <div class="screen" id="scOver"><div class="card" style="width:min(480px,100%);text-align:center">
@@ -697,7 +698,8 @@ function onLoaded(){loaded++;$('loadTxt').textContent='Memuat gambar… '+Math.r
 for(const nm of IMGS)loader.load(window.IMGDATA[nm],t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;TEX[nm]=t;onLoaded();},undefined,()=>{const c=document.createElement('canvas');c.width=c.height=4;TEX[nm]=new THREE.CanvasTexture(c);onLoaded();});
 const MODELURL=n=>(window.MODELDATA&&window.MODELDATA[n])||(n==='tentara'&&window.GLBDATA)||('model/'+n+'.glb');
 // data: URL besar (>2 MB) ditolak Chrome Android, jadi base64 diurai sendiri lalu di-parse
-function loadModel(n,ok){const done=g=>{try{ok(g);}catch(e){console.warn(e);}onLoaded();},fail=e=>{console.warn('glb',n,e);onLoaded();};
+const MDL={};function mdlInfo(){const e=$('mdlInfo');if(e)e.textContent='Model 3D: '+Object.entries(MDL).map(([k,v])=>k+' '+v).join(' · ');}
+function loadModel(n,ok){const done=g=>{try{ok(g);MDL[n]='✓';}catch(e){console.warn(e);MDL[n]='✗ '+String(e.message||e).slice(0,40);}mdlInfo();onLoaded();},fail=e=>{console.warn('glb',n,e);MDL[n]='✗ '+String((e&&e.message)||e).slice(0,40);mdlInfo();onLoaded();};
  const u=MODELURL(n);if(u.startsWith('data:')){try{const b=atob(u.slice(u.indexOf(',')+1));const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);new THREE.GLTFLoader().parse(a.buffer,'',done,fail);}catch(e){fail(e);}}
  else new THREE.GLTFLoader().load(u,done,undefined,fail);}
 loadModel('tentara',prepSoldier);
