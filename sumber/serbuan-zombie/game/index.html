@@ -329,7 +329,7 @@ function make3D(shadowW){const root=THREE.SkeletonUtils.clone(SOLDIER.root);root
 function pose3D(m,dt){m.mixer.update(dt);m.mesh.updateMatrixWorld(true);if(!m.rh||!m.lh)return;m.rh.getWorldPosition(_va);m.lh.getWorldPosition(_vb);
  m.rifle.position.copy(_va);m.rifle.lookAt(_vb);m.rifle.updateMatrixWorld();m.muzzle.set(0,.025,.8).applyMatrix4(m.rifle.matrixWorld);}
 // ---- musuh 3D (model Meshy) ----
-const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15},bos1:{clip:'Walking',prop:'pipa',hand:'Left',ts:.9}};
+const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15},bos1:{clip:'Walking',prop:'pipa',hand:'Left',ts:.9},bosakhir:{clip:'Walking',ts:.75}};
 const PIPE_MAT=new THREE.MeshLambertMaterial({color:0x7a4a2a});const WHITE=new THREE.Color(1,1,1);
 function stripRoot(clip){for(const tr of clip.tracks)if(/Hips\.position$/.test(tr.name)){const v=tr.values,x0=v[0],z0=v[2];for(let i=0;i<v.length;i+=3){v[i]=x0;v[i+2]=z0;}}}
 function prepEnemy(n,g){const cfg=ZMODEL[n];const clip=g.animations.find(a=>a.name===cfg.clip)||g.animations.find(a=>/Walk/.test(a.name))||g.animations[0];stripRoot(clip);
@@ -337,7 +337,7 @@ function prepEnemy(n,g){const cfg=ZMODEL[n];const clip=g.animations.find(a=>a.na
  cfg.root=g.scene;cfg.clipObj=clip;cfg.map=map;cfg.hgt=hgt;cfg.ok=true;}
 function mkPipe(){const g=mergeGeos([new THREE.CylinderGeometry(.06,.06,1,8).rotateX(Math.PI/2).translate(0,0,.5),new THREE.CylinderGeometry(.085,.085,.12,8).rotateX(Math.PI/2).translate(0,0,.97),new THREE.CylinderGeometry(.085,.085,.1,8).rotateX(Math.PI/2).translate(0,0,.55)]);return new THREE.Mesh(g,PIPE_MAT);}
 function makeEnemy3D(n,h,shadowW){const cfg=ZMODEL[n];const root=THREE.SkeletonUtils.clone(cfg.root);const k=h/cfg.hgt;root.scale.setScalar(k);scene.add(root);
- const mat=new THREE.MeshLambertMaterial({map:cfg.map});root.traverse(o=>{if(o.isMesh)o.material=mat;});root.material=mat;
+ const mat=new THREE.MeshLambertMaterial({map:cfg.map,emissive:0x2c2c2c,emissiveMap:cfg.map});root.traverse(o=>{if(o.isMesh)o.material=mat;});root.material=mat;
  const sd=cfg.hand||'Right';let rh=null,rf=null;root.traverse(o=>{if(o.isBone){if(o.name.endsWith(sd+'Hand'))rh=o;else if(o.name.endsWith(sd+'ForeArm'))rf=o;}});
  const mixer=new THREE.AnimationMixer(root);const act=mixer.clipAction(cfg.clipObj);act.play();act.time=Math.random()*cfg.clipObj.duration;act.timeScale=cfg.ts||1;
  let prop=null;if(cfg.prop==='pipa'){prop=mkPipe();prop.scale.setScalar(k*1.05);scene.add(prop);}
