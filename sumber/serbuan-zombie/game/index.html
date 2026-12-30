@@ -335,7 +335,9 @@ function make3D(shadowW){const root=THREE.SkeletonUtils.clone(SOLDIER.root);root
 function pose3D(m,dt){m.mixer.update(dt);m.mesh.updateMatrixWorld(true);if(!m.rh||!m.lh)return;m.rh.getWorldPosition(_va);m.lh.getWorldPosition(_vb);
  m.rifle.position.copy(_va);m.rifle.lookAt(_vb);m.rifle.updateMatrixWorld();m.muzzle.set(0,.025,.8).applyMatrix4(m.rifle.matrixWorld);}
 // ---- musuh 3D (model Meshy) ----
-const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15},bos1:{clip:'Walking',prop:'pipa',hand:'Left',ts:.9},bosakhir:{clip:'Walking',ts:.75}};
+const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15},bos1:{clip:'Walking',prop:'pipa',hand:'Left',ts:.9},bosakhir:{clip:'Walking',ts:.75},brute:{clip:'Limping_Walk_3_inplace',ts:1},bulky:{clip:'Walking',ts:.8}};
+const BOSS_ROT=[['bos1','SI PIPA KARAT'],['bos4','SI IKAT MERAH'],['brute','SI OTOT BUSUK'],['bulky','PANGLIMA BANGKAI']];
+function bossFor(lv){const i=(lv-1-Math.floor(lv/5))%BOSS_ROT.length;let [nm,name]=BOSS_ROT[i];if(!TEX[nm]&&!(ZMODEL[nm]&&ZMODEL[nm].ok))[nm,name]=BOSS_ROT[lv%2?0:1];return [nm,name];}
 const PIPE_MAT=new THREE.MeshLambertMaterial({color:0x7a4a2a});const WHITE=new THREE.Color(1,1,1);
 function stripRoot(clip){for(const tr of clip.tracks)if(/Hips\.position$/.test(tr.name)){const v=tr.values,x0=v[0],z0=v[2];for(let i=0;i<v.length;i+=3){v[i]=x0;v[i+2]=z0;}}}
 function prepEnemy(n,g){const cfg=ZMODEL[n];const clip=g.animations.find(a=>a.name===cfg.clip)||g.animations.find(a=>/Walk/.test(a.name))||g.animations[0];stripRoot(clip);
@@ -548,8 +550,8 @@ function update(dt){time+=dt;
   else if(e.type==='gate')spawnGates();
   else if(e.type==='barrels'){if(Math.random()<.5)spawnBarrel(rand(-3.5,3.5),false);else{spawnBarrel(-2.4,false);spawnBarrel(2.4,false);}}
   else if(e.type==='drums'){spawnBarrel(rand(-3.8,-.8),true);if(Math.random()<.6)spawnBarrel(rand(.8,3.8),true);}}
- if(!bossSpawned&&dist>=levelLen){bossSpawned=true;scrollTarget=0;const fin=level%5===0;boss=spawnZombie(fin?'final':'boss',0,-58,fin?null:(level%2?'bos1':'bos4'));
-  $('bossName').textContent=fin?'RAJA KADAL KRISTAL':(level%2?'SI PIPA KARAT':'SI IKAT MERAH');$('bossBar').style.display='block';toast('BOS MUNCUL!','#ff5a4a');clearProps();shake=.6;sfx('boom');}
+ if(!bossSpawned&&dist>=levelLen){bossSpawned=true;scrollTarget=0;const fin=level%5===0;const bf=bossFor(level);boss=spawnZombie(fin?'final':'boss',0,-58,fin?null:bf[0]);
+  $('bossName').textContent=fin?'RAJA KADAL KRISTAL':bf[1];$('bossBar').style.display='block';toast('BOS MUNCUL!','#ff5a4a');clearProps();shake=.6;sfx('boom');}
  if(bossSpawned&&boss){minionT-=dt;if(minionT<=0){minionT=7;for(let i=0;i<3+Math.min(6,level);i++)spawnZombie(Math.random()<.2&&level>1?'runner':'normal',rand(-4.2,4.2),-62-rand(0,8));}}
  // pasukan
  const w=WEAPONS[wpnIdx];
