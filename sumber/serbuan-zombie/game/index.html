@@ -336,8 +336,9 @@ function pose3D(m,dt){m.mixer.update(dt);m.mesh.updateMatrixWorld(true);if(!m.rh
  m.rifle.position.copy(_va);m.rifle.lookAt(_vb);m.rifle.updateMatrixWorld();m.muzzle.set(0,.025,.8).applyMatrix4(m.rifle.matrixWorld);}
 // ---- musuh 3D (model Meshy) ----
 const ZMODEL={bos4:{clip:'Limping_Walk_1',prop:'pipa',ts:1.15},bos1:{clip:'Walking',prop:'pipa',hand:'Left',ts:.9},bosakhir:{clip:'Walking',ts:.75},brute:{clip:'Limping_Walk_3_inplace',ts:1},bulky:{clip:'Walking',ts:.8},
- zrev:{clip:'Walking',lite:1},zhollow:{clip:'Walking',lite:1},zapose:{clip:'Walking',lite:1},zkantor:{clip:'Walking',lite:1},
- zmakhluk:{clip:'Running',lite:1,ts:.8},zgendut:{clip:'Walking',lite:1,ts:.75},zgas:{clip:'Walking',lite:1}};
+ zrev:{clip:'Walking',lite:1,limp:1},zhollow:{clip:'Limping_Walk_3_inplace',lite:1,limp:1},zapose:{clip:'Walking',lite:1,limp:1},zkantor:{clip:'Walking',lite:1,limp:1},
+ zmakhluk:{clip:'Running',lite:1,ts:.8},zgendut:{clip:'Walking',lite:1,ts:.75,limp:1},zgas:{clip:'Walking',lite:1,limp:1}};
+let LIMP=null;// jalan pincang bersama untuk semua zombie biasa (tulang Mixamo sama)
 // zombie biasa 3D per jenis; dibatasi jumlahnya supaya HP tetap lancar
 const ZT3D={normal:['zrev','zhollow','zapose','zkantor'],runner:['zmakhluk'],tank:['zgendut'],exploder:['zgas']};const MAX3DZ=36;
 function pick3D(type){const l=(ZT3D[type]||[]).filter(n=>ZMODEL[n].ok);if(!l.length)return null;let c=0;for(const z of zombies)if(z.enemy3d&&!z.t.boss&&!z.dead)c++;return c<MAX3DZ?pick(l):null;}
@@ -345,14 +346,14 @@ const BOSS_ROT=[['bos1','SI PIPA KARAT'],['bos4','SI IKAT MERAH'],['brute','SI O
 function bossFor(lv){const i=(lv-1-Math.floor(lv/5))%BOSS_ROT.length;let [nm,name]=BOSS_ROT[i];if(!TEX[nm]&&!(ZMODEL[nm]&&ZMODEL[nm].ok))[nm,name]=BOSS_ROT[lv%2?0:1];return [nm,name];}
 const PIPE_MAT=new THREE.MeshLambertMaterial({color:0x7a4a2a});const WHITE=new THREE.Color(1,1,1);
 function stripRoot(clip){for(const tr of clip.tracks)if(/Hips\.position$/.test(tr.name)){const v=tr.values,x0=v[0],z0=v[2];for(let i=0;i<v.length;i+=3){v[i]=x0;v[i+2]=z0;}}}
-function prepEnemy(n,g){const cfg=ZMODEL[n];const clip=g.animations.find(a=>a.name===cfg.clip)||g.animations.find(a=>/Walk/.test(a.name))||g.animations[0];stripRoot(clip);
+function prepEnemy(n,g){const cfg=ZMODEL[n];if(n==='zhollow'){const c=g.animations.find(a=>a.name==='Limping_Walk_3_inplace');if(c){LIMP=c.clone();LIMP.tracks=LIMP.tracks.filter(t=>!/Hips\.position$/.test(t.name));}}const clip=g.animations.find(a=>a.name===cfg.clip)||g.animations.find(a=>/Walk/.test(a.name))||g.animations[0];stripRoot(clip);
  let map=null,nmap=null,hgt=1.9;g.scene.traverse(o=>{if(o.isMesh){if(o.material.map)map=o.material.map;if(o.material.normalMap)nmap=o.material.normalMap;o.geometry.computeBoundingBox();o.updateWorldMatrix(true,false);hgt=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).max.y;o.frustumCulled=false;}});
  cfg.root=g.scene;cfg.clipObj=clip;cfg.map=map;cfg.nmap=nmap;cfg.hgt=hgt;cfg.ok=true;}
 function mkPipe(){const g=mergeGeos([new THREE.CylinderGeometry(.06,.06,1,8).rotateX(Math.PI/2).translate(0,0,.5),new THREE.CylinderGeometry(.085,.085,.12,8).rotateX(Math.PI/2).translate(0,0,.97),new THREE.CylinderGeometry(.085,.085,.1,8).rotateX(Math.PI/2).translate(0,0,.55)]);return new THREE.Mesh(g,PIPE_MAT);}
 function makeEnemy3D(n,h,shadowW){const cfg=ZMODEL[n];const root=THREE.SkeletonUtils.clone(cfg.root);const k=h/cfg.hgt;root.scale.setScalar(k);scene.add(root);
  const mat=cfg.lite?new THREE.MeshLambertMaterial({map:cfg.map,emissive:0x2a2a2a,emissiveMap:cfg.map}):new THREE.MeshStandardMaterial({map:cfg.map,normalMap:cfg.nmap,normalScale:new THREE.Vector2(1.6,1.6),roughness:.78,metalness:0,emissive:0x1a1a1a,emissiveMap:cfg.map});root.traverse(o=>{if(o.isMesh)o.material=mat;});root.material=mat;
  const sd=cfg.hand||'Right';let rh=null,rf=null;root.traverse(o=>{if(o.isBone){if(o.name.endsWith(sd+'Hand'))rh=o;else if(o.name.endsWith(sd+'ForeArm'))rf=o;}});
- const mixer=new THREE.AnimationMixer(root);const act=mixer.clipAction(cfg.clipObj);act.play();act.time=Math.random()*cfg.clipObj.duration;act.timeScale=cfg.ts||1;
+ const mixer=new THREE.AnimationMixer(root);const clipU=(cfg.limp&&LIMP)?LIMP:cfg.clipObj;const act=mixer.clipAction(clipU);act.play();act.time=Math.random()*clipU.duration;act.timeScale=cfg.ts||1;
  let prop=null;if(cfg.prop==='pipa'){prop=mkPipe();prop.scale.setScalar(k*1.05);scene.add(prop);}
  let sh=null;if(shadowW){sh=new THREE.Mesh(shadowGeo,shadowMat);sh.scale.set(shadowW,1,shadowW*.45);sh.position.y=.03;sh.renderOrder=-1;scene.add(sh);}
  return {mesh:root,shadow:sh,w:shadowW,is3d:true,enemy3d:true,mixer,rh,rf,rifle:prop,mat};}
